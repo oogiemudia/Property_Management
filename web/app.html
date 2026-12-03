@@ -246,9 +246,10 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.55)}
 /* =============================================================== LOGIC-START
    Pure functions, no page access: tested in Node by tests/logic.test.js. */
 const L = {};
-L.PAGE_VERSION = "1.0.0+2026-12-03";
+L.PAGE_VERSION = "1.1.1+2026-12-03";
 
 L.money = n => (n == null || !isFinite(n)) ? "—" : "£" + Math.round(n).toLocaleString("en-GB");
+L.pounds = n => (n == null || !isFinite(n)) ? "—" : "£" + (+n).toLocaleString("en-GB", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 L.moneyK = n => (n == null || !isFinite(n)) ? "—" : (Math.abs(n) >= 1000 ? "£" + (Math.round(n / 1000)).toLocaleString("en-GB") + "k" : L.money(n));
 L.num = v => { if (v == null || v === "") return null; const n = Number(String(v).replace(/[£,\s]/g, "")); return isFinite(n) ? n : null; };
 
@@ -429,6 +430,27 @@ L.reminderItems = (tasks, homes) => {
   return items;
 };
 
+/* Golden Nest's figures in place of the ones typed here (app 1.1): what's saved for the home (the LISA with its bonus
+   to come, plus house savings), what its Plan puts into the LISA and into savings each month, car finance and card
+   payments. Everything else (deposit %, costs, incomes, rate) stays as typed. Off when money.linked is false. */
+L.linkMoney = (m, nest) => {
+  if (!nest || !m || m.linked === false) return m;
+  const out = JSON.parse(JSON.stringify(m)), h = nest.home || {}, p = nest.plan || {};
+  const n = v => (v == null || v === "" || !isFinite(+v) ? null : +v);
+  const lisa = nest.lisa ? (n(nest.lisa.value) || 0) + (n(nest.lisa.bonusToCome) || 0) : null, house = nest.savings ? n(nest.savings.house) : null;
+  if (n(h.have) != null) out.saved = n(h.have); else if (lisa != null || house != null) out.saved = (lisa || 0) + (house || 0);
+  if (n(p.savings) != null) out.monthly = n(p.savings);
+  if (n(p.lisa) != null) out.lisaMonthly = n(p.lisa);
+  if (nest.car && n(nest.car.monthly) != null) out.car = n(nest.car.monthly);
+  if (nest.cards && n(nest.cards.monthly) != null) out.other = Math.round(n(nest.cards.monthly) * 100) / 100;
+  out.fromNest = true;
+  return out;
+};
+L.ago = (at, now) => {
+  if (!at) return "";
+  const mins = Math.round(((now || Date.now()) - at) / 60000);
+  return mins < 2 ? "just now" : mins < 60 ? mins + " minutes ago" : mins < 2880 ? Math.round(mins / 60) + (Math.round(mins / 60) === 1 ? " hour ago" : " hours ago") : Math.round(mins / 1440) + " days ago";
+};
 /* Pulls the JSON object out of Claude's answer, even with words or a code fence around it. */
 L.json = text => {
   if (!text) return null;
@@ -484,9 +506,9 @@ const SUGGESTED = [
 
 const DEFAULTS = {
   brief: {bedsMin: 4, bedsTarget: 5, toilets: 2, freeholdOnly: true, maxPrice: 300000, areas: [], must: [], never: ["Leasehold", "Auction"]},
-  money: {depositPct: 5, saved: 0, monthly: 0, lisaMonthly: 0, income1: "", income2: "", joint: false, rate: 5, term: 30, car: 506.53, other: 0,
+  money: {depositPct: 5, saved: 0, monthly: 0, lisaMonthly: 0, income1: "", income2: "", joint: false, rate: 5, term: 30, car: 0, other: 0,
     costs: {legal: 1200, survey: 900, moving: 300}},
-  family: {names: {a: "Godswill", b: "My wife"}, kids: [], relative: true, study: true},
+  family: {names: {a: "Me", b: "My wife"}, kids: [], relative: true, study: true},
   answers: {a: {}, b: {}},
   journey: {},
   settings: {remindTime: "19:00"}
@@ -528,7 +550,7 @@ function openLink(url) {
 }
 
 /* =============================================================== the store: Claude's database, a copy on the phone, an outbox */
-const S = {state: clone(DEFAULTS), tasks: [], homes: [], mode: "loading", note: "", db: null, loaded: false};
+const S = {state: clone(DEFAULTS), tasks: [], homes: [], nest: null, mode: "loading", note: "", db: null, loaded: false};
 const merge = (base, over) => {
   const out = clone(base);
   for (const [k, v] of Object.entries(over || {})) out[k] = (v && typeof v === "object" && !Array.isArray(v) && base[k] && typeof base[k] === "object" && !Array.isArray(base[k])) ? merge(base[k], v) : v;
@@ -542,6 +564,7 @@ function fromMirror() {
     S.state = merge(DEFAULTS, m.state);
     S.tasks = Array.isArray(m.tasks) ? m.tasks : [];
     S.homes = Array.isArray(m.homes) ? m.homes : [];
+    S.nest = m.nest && m.nest.data ? m.nest : null;
     return true;
   } catch (e) { return false; }
 }
@@ -549,7 +572,7 @@ let mirrorT;
 function saveMirror() {
   clearTimeout(mirrorT);
   mirrorT = setTimeout(() => {
-    const s = JSON.stringify({state: S.state, tasks: S.tasks, homes: S.homes, at: Date.now(), v: L.PAGE_VERSION});
+    const s = JSON.stringify({state: S.state, tasks: S.tasks, homes: S.homes, nest: S.nest, at: Date.now(), v: L.PAGE_VERSION});
     if (HAS_APP) bridge("saveMirror", s); else lsSet("fh-mirror", s);
   }, 1500);
 }
@@ -598,6 +621,8 @@ async function initStore() {
   db.doc("fh/state").onSnapshot(s => { S.state = merge(DEFAULTS, s.exists ? s.data() : {}); if (first[0]) { first[0] = false; ready(); } else { render(); saveMirror(); } }, fail);
   db.doc("fh/tasks").onSnapshot(s => { const d = s.exists ? s.data() : null; S.tasks = d && Array.isArray(d.list) ? clone(d.list) : []; if (first[1]) { first[1] = false; ready(); } else { render(); saveMirror(); syncReminders(); } }, fail);
   db.collection("homes").onSnapshot(q => { S.homes = q.docs.map(d => clone(d.data())); if (first[2]) { first[2] = false; ready(); } else { render(); saveMirror(); syncReminders(); } }, fail);
+  // Golden Nest's last summary, kept in Claude so the page shows it on any device (written by the phone app's page)
+  db.doc("fh/nest").onSnapshot(s => { const d = s.exists ? s.data() : null; if (d && d.data && (!S.nest || (d.data.at || 0) >= (S.nest.data.at || 0))) { S.nest = clone(d); render(); saveMirror(); } }, () => {});
 }
 async function flushOutbox() {
   if (!HAS_APP || S.mode !== "cloud") return;
@@ -622,6 +647,81 @@ async function offlineCopy() {
 function syncReminders() {
   if (!HAS_APP) return;
   bridge("setReminders", JSON.stringify({time: S.state.settings.remindTime || "19:00", items: L.reminderItems(S.tasks, S.homes)}));
+}
+
+/* =============================================================== Golden Nest, the family's money app (app 1.1)
+   On the phone, the app reads Golden Nest's summary through its link (each app checks the other is signed with its
+   own key) and hands Golden Nest the house hunt in return. Nothing leaves the phone except into this page's own storage
+   in Claude; neither app can change the other. */
+const LINK = {status: null, readAt: 0, last: "", timer: null};
+const canLink = () => HAS_APP && typeof window.HomeApp.linkGet === "function";
+const nest = () => (S.nest && S.nest.data) || null;
+const money = () => L.linkMoney(S.state.money, nest());
+function nestRead(force) {
+  if (!canLink() || (!force && Date.now() - LINK.readAt < 20000)) return;
+  LINK.readAt = Date.now();
+  let st = null; try { st = JSON.parse(bridge("linkGet") || "null"); } catch (e) { st = null; }
+  LINK.status = st;
+  const d = st && st.ok && st.data && st.data.kind === "golden-nest" ? st.data : null;
+  if (!d) return;
+  const was = nest();
+  if (was && JSON.stringify(was) === JSON.stringify(d)) return;
+  S.nest = {data: d, at: Date.now()};
+  saveMirror();
+  if (S.mode === "cloud" || S.mode === "phone") write("fh/nest", clone(S.nest)).catch(() => {});
+  if (!was && S.state.money.linked == null) toast("Linked to Golden Nest: its figures are used for your savings");
+}
+const NEST_WHY = {
+  missing: "Golden Nest isn't on this phone.",
+  old: "Golden Nest needs updating to link: open it, then More › Settings › Updates and install phone app 1.3.",
+  empty: "Open Golden Nest once so it can share its figures.",
+  untrusted: "An app called Golden Nest is on this phone, but it isn't signed with Golden Nest's key, so Forever Home ignores it.",
+  refused: "Golden Nest didn't answer: it may need updating."
+};
+const nestWhy = () => NEST_WHY[(LINK.status || {}).why] || (canLink() ? "Couldn't read Golden Nest just now." : "");
+/* what Golden Nest is told: the brief, what a home at the top price needs, the best homes, viewings, an offer, the journey */
+function homeSummary() {
+  const st = S.state, b = st.brief, m = money(), a = L.afford(m, L.num(b.maxPrice) || 0);
+  const rb = L.readyBy(a.cash, L.num(m.saved) || 0, L.num(m.monthly) || 0, L.num(m.lisaMonthly) || 0);
+  const today = L.today(), offer = S.homes.find(h => h.status === "offer");
+  const done = STEPS.filter(x => (st.journey[x.id] || {}).done).length, next = STEPS.find(x => !(st.journey[x.id] || {}).done);
+  return {
+    kind: "forever-home", v: 1, page: L.PAGE_VERSION,
+    brief: {bedsMin: b.bedsMin, bedsTarget: b.bedsTarget, toilets: b.toilets, freeholdOnly: !!b.freeholdOnly, maxPrice: L.num(b.maxPrice) || 0, areas: b.areas.slice(0, 8), must: b.must.slice(0, 8), never: b.never.slice(0, 8)},
+    target: {price: a.price, depositPct: m.depositPct, deposit: Math.round(a.deposit), costs: Math.round(a.costs), stampDuty: Math.round(a.sdlt), cash: Math.round(a.cash), monthlyPayment: Math.round(a.monthly), readyBy: rb ? rb.ym : null},
+    homes: {count: S.homes.filter(h => h.status !== "no").length, shortlist: S.homes.filter(h => h.status === "short").length, viewing: S.homes.filter(h => h.status === "viewing").length,
+      best: ranked().slice(0, 3).map(({h, f}) => ({title: (h.x && h.x.title) || "A home", price: L.num(h.x && h.x.price), fit: f.score, tenure: (h.x && h.x.tenure) || "unknown", beds: L.num(h.x && h.x.beds), status: h.status || "idea"}))},
+    viewings: S.homes.filter(h => h.viewing && h.viewing >= today).sort((x, y) => x.viewing.localeCompare(y.viewing)).slice(0, 5).map(h => ({title: (h.x && h.x.title) || "A home", date: h.viewing})),
+    offer: offer ? {title: (offer.x && offer.x.title) || "A home", price: L.num(offer.x && offer.x.price)} : null,
+    journey: {done, total: STEPS.length, next: next ? next.t : null}
+  };
+}
+function linkPush() {
+  if (!HAS_APP || typeof window.HomeApp.linkPut !== "function" || !S.loaded) return;
+  clearTimeout(LINK.timer);
+  LINK.timer = setTimeout(() => {
+    let s = ""; try { s = JSON.stringify(homeSummary()); } catch (e) { return; }
+    if (s && s !== LINK.last && bridge("linkPut", s)) LINK.last = s;
+  }, 1200);
+}
+function nestCard(compact) {
+  const n = nest();
+  if (!n) return canLink() && LINK.status && !LINK.status.ok && LINK.status.why !== "missing" ? `<div class="notice warn">${esc(nestWhy())}</div>` : "";
+  const h = n.home, c = n.cards, car = n.car, p = n.plan || {}, linked = S.state.money.linked !== false;
+  const lisa = n.lisa ? (n.lisa.value || 0) + (n.lisa.bonusToCome || 0) : 0;
+  return `<div class="card">
+    <div class="row between"><h3>From Golden Nest</h3><span class="tag ${linked ? "ok" : "plain"}">${linked ? "Linked" : "Not used"}</span></div>
+    <p class="small muted">Golden Nest keeps the money; Forever Home reads it${S.nest.data.at ? ", updated " + esc(L.ago(S.nest.data.at)) : ""}${canLink() ? "" : " (from the phone app)"}.</p>
+    <div class="kpis">
+      <div class="kpi"><b class="num">${L.money(h && h.have != null ? h.have : lisa + ((n.savings || {}).house || 0))}</b><span>Saved for the home: LISA ${L.money(lisa)} with its bonus to come, house savings ${L.money((n.savings || {}).house || 0)}</span></div>
+      <div class="kpi"><b class="num">${L.money((p.lisa || 0) + (p.savings || 0))}</b><span>Going in a month on its Plan: LISA ${L.money(p.lisa || 0)}, savings ${L.money(p.savings || 0)}</span></div>
+      ${c ? `<div class="kpi"><b class="num">${L.money(c.owed)}</b><span>On cards${c.debtFree ? (c.debtFree === "now" ? ": none" : `, cleared ${esc(c.debtFree)} on the Plan`) : ""}${(c.list || []).some(k => k.bnpl) ? " (includes buy now pay later)" : ""}</span></div>` : ""}
+      ${car ? `<div class="kpi"><b class="num">${L.pounds(car.monthly)}</b><span>Car finance a month, ${esc(car.left)} payments left (last ${esc(L.monthName(car.last))})</span></div>` : ""}
+    </div>
+    ${!compact && h ? `<p class="small">Golden Nest's own goal: ${L.money(h.need)} for a ${L.moneyK(h.price)} home${h.keysBy ? " by " + esc(L.monthName(h.keysBy)) : ""}${h.status ? ": <b>" + esc(h.status) + "</b>" : ""}${h.reaches ? ", ready " + esc(L.monthName(h.reaches)) + " on its Plan" : ""}. Golden Nest › Goals can use your top price from here.</p>` : ""}
+    ${!compact ? `<label class="toggle">Use Golden Nest's figures here<input type="checkbox" id="mLinked" ${linked ? "checked" : ""}></label>` : ""}
+    ${canLink() ? `<button class="btn small quiet" data-act="opennest">Open Golden Nest</button>` : ""}
+  </div>`;
 }
 
 /* =============================================================== derived */
@@ -665,13 +765,14 @@ function draw() {
   const keep = document.activeElement && document.activeElement.id && m.contains(document.activeElement) ? document.activeElement.id : null;
   m.innerHTML = `<div class="view">${S.note ? `<div class="notice warn">${esc(S.note)}</div>` : ""}${html}</div>`;
   bind(m);
+  linkPush();
   if (keep && document.getElementById(keep)) { const el = document.getElementById(keep); el.focus(); if (el.setSelectionRange && el.type === "text") { const n = el.value.length; try { el.setSelectionRange(n, n); } catch (e) {} } }
 }
 
 function vHome() {
-  const st = S.state, b = st.brief, a = L.afford(st.money, L.num(b.maxPrice) || 0);
-  const saved = (L.num(st.money.saved) || 0);
-  const rb = L.readyBy(a.cash, saved, L.num(st.money.monthly) || 0, L.num(st.money.lisaMonthly) || 0);
+  const st = S.state, b = st.brief, mm = money(), a = L.afford(mm, L.num(b.maxPrice) || 0);
+  const saved = (L.num(mm.saved) || 0);
+  const rb = L.readyBy(a.cash, saved, L.num(mm.monthly) || 0, L.num(mm.lisaMonthly) || 0);
   const pct = a.cash > 0 ? Math.min(100, Math.round(saved / a.cash * 100)) : 0;
   const due = dueTasks(), top = ranked().slice(0, 3);
   const doneSteps = STEPS.filter(s => (st.journey[s.id] || {}).done).length, next = STEPS.find(s => !(st.journey[s.id] || {}).done);
@@ -681,7 +782,7 @@ function vHome() {
     <div class="row between"><h3>Ready to buy by</h3><button class="link" data-go="money">Money ›</button></div>
     <div class="big">${rb ? (rb.months === 0 ? "Now" : esc(L.monthName(rb.ym))) : "Add savings"}</div>
     <div class="bar ${pct >= 100 ? "ok" : ""}"><i style="width:${pct}%"></i></div>
-    <p class="small muted">${L.money(saved)} saved of ${L.money(a.cash)} needed for a ${L.moneyK(a.price)} home (${st.money.depositPct}% deposit, buying costs${a.sdlt ? ", stamp duty" : ""}).${rb && rb.months ? " About " + rb.months + " months at your current saving." : ""}</p>
+    <p class="small muted">${L.money(saved)} saved of ${L.money(a.cash)} needed for a ${L.moneyK(a.price)} home (${st.money.depositPct}% deposit, buying costs${a.sdlt ? ", stamp duty" : ""}).${rb && rb.months ? " About " + rb.months + " months at your current saving." : ""}${mm.fromNest ? ` <span class="tag info">From Golden Nest${S.nest.data.at ? ", " + esc(L.ago(S.nest.data.at)) : ""}</span>` : ""}</p>
   </section>
   <section class="sec">
     <div class="sec-h"><h2>Due now</h2><button class="link" data-go="tasks">All jobs ›</button></div>
@@ -736,8 +837,8 @@ function vHomes() {
 
 function vHome1(h) {
   const x = h.x || {}, f = fitOf(h), r = h.r || {};
-  const a = L.afford(S.state.money, L.num(x.price) || 0);
-  const rb = L.readyBy(a.cash, L.num(S.state.money.saved) || 0, L.num(S.state.money.monthly) || 0, L.num(S.state.money.lisaMonthly) || 0);
+  const mm = money(), a = L.afford(mm, L.num(x.price) || 0);
+  const rb = L.readyBy(a.cash, L.num(mm.saved) || 0, L.num(mm.monthly) || 0, L.num(mm.lisaMonthly) || 0);
   const ev = x.evidence || {};
   const fact = (k, label, val) => val == null || val === "" ? "" : `<dt>${label}</dt><dd>${esc(val)}${ev[k] ? `<q>${esc(ev[k])}</q>` : ""}</dd>`;
   const mat = x.material || {};
@@ -797,13 +898,15 @@ function vCheck() {
 }
 
 function vMoney() {
-  const m = S.state.money, b = S.state.brief;
+  const typed = S.state.money, m = money(), b = S.state.brief, fromNest = !!m.fromNest;
   const price = L.num(m.price) || L.num(b.maxPrice) || 0;
   const a = L.afford(m, price);
   const rb = L.readyBy(a.cash, L.num(m.saved) || 0, L.num(m.monthly) || 0, L.num(m.lisaMonthly) || 0);
-  const inp = (id, label, val, step = "1") => `<label class="f">${label}<input type="number" inputmode="decimal" step="${step}" id="${id}" value="${esc(val == null ? "" : val)}"></label>`;
+  const NEST_FIELDS = ["mSaved", "mMonthly", "mLisa", "mCar", "mOther"];
+  const inp = (id, label, val, step = "1") => { const locked = fromNest && NEST_FIELDS.includes(id); return `<label class="f">${label}${locked ? ' <span class="tag info">Golden Nest</span>' : ""}<input type="number" inputmode="decimal" step="${step}" id="${id}" value="${esc(val == null ? "" : Math.round(val * 100) / 100)}"${locked ? " disabled" : ""}></label>`; };
   return `<section class="sec">
     <div class="sec-h"><h2>Money</h2></div>
+    ${nestCard(false)}
     <div class="card">
       <div class="row between"><h3>For a home at</h3><span class="tag ${a.lisaOk ? "ok" : "bad"}">${a.lisaOk ? "LISA can be used" : "Over the LISA limit"}</span></div>
       <input type="number" id="mPrice" inputmode="numeric" step="5000" value="${esc(price)}" aria-label="Home price">
@@ -819,6 +922,7 @@ function vMoney() {
     <div class="card"><h3>Your numbers</h3>
       <div class="grid2">${inp("mSaved", "Saved so far (£)", m.saved)}${inp("mMonthly", "Other saving each month (£)", m.monthly)}${inp("mLisa", "LISA each month (£, gets 25%)", m.lisaMonthly)}${inp("mDep", "Deposit (%)", m.depositPct, "0.5")}${inp("mInc1", "Your yearly pay before tax (£)", m.income1)}${inp("mInc2", "Wife's yearly pay before tax (£)", m.income2)}${inp("mRate", "Mortgage rate (%)", m.rate, "0.05")}${inp("mTerm", "Term (years)", m.term)}${inp("mCar", "Car finance a month (£)", m.car, "0.01")}${inp("mOther", "Other loans a month (£)", m.other)}</div>
       <label class="toggle">Count both incomes (joint mortgage)<input type="checkbox" id="mJoint" ${m.joint ? "checked" : ""}></label>
+      ${fromNest ? `<p class="hint">Savings, monthly saving, car finance and card payments come from Golden Nest. To type your own, turn off "Use Golden Nest's figures" above.</p>` : ""}
     </div>
     <div class="card"><h3>Buying costs</h3>
       <div class="grid3">${inp("cLegal", "Legal and searches", m.costs.legal)}${inp("cSurvey", "Level 3 survey", m.costs.survey)}${inp("cMoving", "Moving", m.costs.moving)}</div>
@@ -836,11 +940,18 @@ function vJourney() {
     <div class="steps">${STEPS.map((s, i) => { const st = j[s.id] || {}; return `<div class="step ${st.done ? "done" : i === nowIdx ? "now" : ""}">
       <span class="n">${st.done ? "✓" : i + 1}</span>
       <div><div class="row between"><h3>${esc(s.t)}</h3><button class="btn small ${st.done ? "quiet" : ""}" data-step="${s.id}">${st.done ? "Undo" : "Done"}</button></div>
-      <p class="small muted">${esc(s.d)}</p><p class="small"><b>Money:</b> ${esc(s.money)}</p>
+      <p class="small muted">${esc(s.d)}</p><p class="small"><b>Money:</b> ${esc(s.money)}</p>${s.id === "ready" ? readyFromNest() : ""}
       <details><summary>${st.date || st.note ? "Date and notes ✓" : "Add date or notes"}</summary><div class="grid2" style="margin-top:6px"><label class="f">Date<input type="date" data-sdate="${s.id}" value="${esc(st.date || "")}"></label></div><label class="f" style="margin-top:6px">Notes<textarea data-snote="${s.id}" style="min-height:70px">${esc(st.note || "")}</textarea></label></details></div>
     </div>`; }).join("")}</div>
     <p class="hint">From the GOV.UK "Buying a home" guide and your 2 December research. Typical North West purchase: about 5 months from offer to keys.</p>
   </section>`;
+}
+
+/* the first step, as Golden Nest sees it: its mortgage-readiness checks and the cards */
+function readyFromNest() {
+  const n = nest(); if (!n || !n.readiness) return "";
+  const r = n.readiness, todo = (r.list || []).filter(x => !x.ok).slice(0, 5), c = n.cards;
+  return `<div class="notice ${r.done >= r.total - 1 ? "good" : ""}" style="margin-top:6px"><b>Golden Nest: ${esc(r.done)} of ${esc(r.total)} ready.</b>${c && c.owed > 0.5 ? ` Cards ${L.money(c.owed)}, cleared ${esc(c.debtFree)} on its Plan.` : ""}${todo.length ? `<ul class="small" style="margin:6px 0 0;padding-left:18px">${todo.map(x => `<li>${esc(x.title)}</li>`).join("")}</ul>` : ""}</div>`;
 }
 
 let famWho = "a";
@@ -949,6 +1060,10 @@ function vSettings() {
       <p class="small">${S.mode === "phone" ? "You're on the offline copy. Changes wait on the phone and go to Claude when you reconnect." : "Connected: records are kept in Claude, so any Claude chat can read them."}</p>
       <button class="btn quiet" data-act="${S.mode === "phone" ? "gocloud" : "golocal"}">${S.mode === "phone" ? "Connect to Claude" : "Use the offline copy"}</button>
       <label class="toggle">Show Claude's top bar<input type="checkbox" id="sBar" ${bridge("claudeBarShown") ? "checked" : ""}></label>
+    </div>
+    <div class="card"><h3>Golden Nest</h3>
+      <p class="small">${nest() && LINK.status && LINK.status.ok ? `Linked${bridge("linkPeerVersion") ? " (version " + esc(bridge("linkPeerVersion")) + ")" : ""}. Forever Home reads your savings, monthly saving, cards, car finance and mortgage readiness from Golden Nest, and Golden Nest shows your house hunt on its Goals tab. It stays on this phone.` : esc(nestWhy() || "Golden Nest links when both apps are on this phone.")}</p>
+      ${canLink() ? `<button class="btn quiet small" data-act="nestcheck">Check again</button>` : ""}
     </div>` : `<div class="card"><h3>About</h3><p class="small">Screens version ${esc(L.PAGE_VERSION)}. Install the Forever Home Android app for reminders, sharing listings in and automatic updates.</p></div>`}
     <div class="card"><h3>Your records</h3>
       <p class="small">${S.homes.length} homes, ${S.tasks.length} jobs. ${S.mode === "cloud" ? "Kept in this page's storage in Claude." : ""}</p>
@@ -992,6 +1107,7 @@ function bind(m) {
     for (const [id, k] of Object.entries(map)) $("#" + id, m).onchange = () => { mm[k] = n(id) == null ? (k === "depositPct" ? 5 : 0) : n(id); saveState(); render(); };
     $("#mPrice", m).onchange = () => { mm.price = n("mPrice"); saveState(); render(); };
     $("#mJoint", m).onchange = e => { mm.joint = e.target.checked; saveState(); render(); };
+    const ml = $("#mLinked", m); if (ml) ml.onchange = e => { mm.linked = e.target.checked; saveState(true); render(); toast(e.target.checked ? "Using Golden Nest's figures" : "Using the figures typed here"); };
     for (const [id, k] of [["cLegal", "legal"], ["cSurvey", "survey"], ["cMoving", "moving"]]) $("#" + id, m).onchange = () => { mm.costs[k] = n(id) || 0; saveState(); render(); };
   }
   if (view === "journey") {
@@ -1064,6 +1180,8 @@ async function act(a) {
   else if (a === "install") { bridge("updateInstall"); toast("Installing… the app will close and reopen updated"); }
   else if (a === "checkupd") { bridge("updateCheck"); toast("Checking GitHub for an update…"); }
   else if (a === "allowinstall") bridge("openInstallSettings");
+  else if (a === "opennest") { if (!bridge("linkOpen")) toast("Couldn't open Golden Nest"); }
+  else if (a === "nestcheck") { nestRead(true); render(); toast(nest() && LINK.status && LINK.status.ok ? "Linked to Golden Nest" : nestWhy()); }
   else if (a === "gocloud") bridge("goCloud");
   else if (a === "golocal") bridge("goLocal");
   else if (a === "export") copyText(JSON.stringify({state: S.state, tasks: S.tasks, homes: S.homes, exported: new Date().toISOString(), v: L.PAGE_VERSION}, null, 1));
@@ -1091,7 +1209,7 @@ function compareSheet() {
       <div class="scroll"><table><tbody>
       ${row("Fit", c => `<b>${c.f.score}</b>`)}${row("Price", c => L.money(c.h.x.price))}${row("Bedrooms", c => esc(c.h.x.beds ?? "?"))}${row("Toilets", c => esc(c.h.x.toilets ?? c.h.x.baths ?? "?"))}
       ${row("Tenure", c => tenureTag(c.h.x.tenure))}${row("Type", c => esc(c.h.x.type || "?"))}${row("Built", c => esc(c.h.x.built || "?"))}${row("Council tax", c => esc(c.h.x.councilTaxBand || "?"))}
-      ${row("Red flags", c => (c.h.flags || []).filter(f => f.level === "red").length)}${row("Monthly", c => L.money(L.afford(S.state.money, L.num(c.h.x.price) || 0).monthly))}${row("Area", c => esc(c.h.x.area || "?"))}
+      ${row("Red flags", c => (c.h.flags || []).filter(f => f.level === "red").length)}${row("Monthly", c => L.money(L.afford(money(), L.num(c.h.x.price) || 0).monthly))}${row("Area", c => esc(c.h.x.area || "?"))}
       </tbody></table></div>`);
     $("#cmpX").onclick = closeSheet;
     $$("[data-cmp]").forEach(b => b.onclick = () => { const id = b.dataset.cmp; pick = pick.includes(id) ? pick.filter(x => x !== id) : pick.concat(id).slice(-3); draw(); });
@@ -1193,7 +1311,7 @@ function handleNative(ev) {
     else if (openId) { openId = null; render(); }
     else if (view !== "home") go("home");
     else bridge("finish");
-  } else if (ev.t === "resume" || ev.t === "notify") { try { upd = JSON.parse(bridge("updateState") || "null"); } catch (e) {} render(); }
+  } else if (ev.t === "resume" || ev.t === "notify") { try { upd = JSON.parse(bridge("updateState") || "null"); } catch (e) {} nestRead(true); render(); }
 }
 
 /* =============================================================== start */
@@ -1209,6 +1327,7 @@ if (HAS_APP) {
 }
 show(location.hash.slice(1) || "home");
 initStore();
+if (canLink()) setTimeout(() => { nestRead(true); render(); }, 1500);
 }
 })();
 </script>

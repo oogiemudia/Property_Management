@@ -106,5 +106,18 @@ ok(!L.onlyLink("4 bed semi-detached house for sale. Freehold. Two bathrooms, gar
 ok(L.MATERIAL.length === 20 && L.MATERIAL.filter(x => x[0] === "A").length === 3, "material information parts");
 ok(L.money(1234.5) === "£1,235" && L.moneyK(162000) === "£162k" && L.num("£1,250") === 1250 && L.num("") === null, "formatting");
 
+// Golden Nest's figures (app 1.1)
+const typed = {saved: 6000, monthly: 400, lisaMonthly: 200, car: 250, other: 0, depositPct: 5, rate: 5, term: 30, costs: {legal: 1200}};
+const NEST = {kind: "golden-nest", home: {have: 1250.5, price: 150000}, plan: {lisa: 100, savings: 50}, lisa: {value: 1000, bonusToCome: 250.5}, savings: {house: 0}, cards: {monthly: 150.456}, car: {monthly: 300.25}};
+const lm = L.linkMoney(typed, NEST);
+ok(lm.saved === 1250.5 && lm.monthly === 50 && lm.lisaMonthly === 100 && lm.car === 300.25 && lm.other === 150.46 && lm.fromNest, "Golden Nest's figures replace the typed savings, saving, car and card payments: " + JSON.stringify(lm));
+ok(lm.depositPct === 5 && lm.rate === 5 && lm.costs.legal === 1200, "deposit %, rate and costs stay as typed");
+ok(typed.saved === 6000 && !typed.fromNest, "the typed figures aren't changed");
+ok(L.linkMoney({...typed, linked: false}, NEST).saved === 6000, "switched off: typed figures used");
+ok(L.linkMoney(typed, null) === typed, "no Golden Nest: typed figures used");
+ok(L.linkMoney(typed, {lisa: {value: 100, bonusToCome: 25}, savings: {house: 50}}).saved === 175, "no home goal there: LISA with bonus plus house savings");
+ok(L.linkMoney(typed, {plan: {lisa: "x"}}).lisaMonthly === 200, "a broken figure is ignored");
+ok(L.ago(Date.parse("2026-12-03T08:00:00Z"), Date.parse("2026-12-03T09:00:00Z")) === "1 hour ago" && L.ago(1000, 1000 + 60000) === "just now" && L.ago(0) === "", "how long ago");
+
 console.log(`logic: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

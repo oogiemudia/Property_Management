@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.foreverhome"
-    android:versionCode="1"
-    android:versionName="1.0.0">
+    android:versionCode="2"
+    android:versionName="1.1.0">
     <!-- 33, as DG20 Care: the plain build tools here can't build for newer targets, and 33 runs fine on Android 14 and 15 -->
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="33" />
 
@@ -17,6 +17,8 @@
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <queries>
+        <!-- Golden Nest, the family's money app: its summary is read through its link (signed-key check both ways) -->
+        <package android:name="app.goldennest" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -77,6 +79,8 @@
             </intent-filter>
         </receiver>
         <!-- update checks twice a day, and the installer's answer -->
+        <!-- the house-hunt summary for Golden Nest; only Golden Nest, signed with its own key, can read it -->
+        <provider android:name=".LinkProvider" android:authorities="app.foreverhome.link" android:exported="true" />
         <receiver android:name=".Updates" android:exported="false" />
     </application>
 </manifest>

@@ -20,6 +20,8 @@ It is built in the same way as DG20 Care: a live Claude artifact page wrapped in
 | Journey | The ten steps from mortgage-ready to keys, with what each costs |
 | Family | The brief, councils with ONS prices, a room planner using the government's bedroom standard and school stages, and "What matters", compared in pairs, for each spouse |
 
+**Golden Nest link (1.1):** on the phone, Forever Home reads the family's money app, [Golden Nest](https://github.com/oogiemudia/Golden-Nest) (app 1.3): what's saved for the home (the LISA with its bonus to come, plus house savings), what its Plan puts into the LISA and savings each month, cards and when they're cleared, car finance and mortgage readiness. Money uses these figures (they can be switched off), Home's ready-by date uses them, and the first journey step shows Golden Nest's readiness checks. In return Golden Nest gets the house hunt: the brief, what a home at the top price needs, the best-fitting homes, viewings, an offer and the journey. Each app keeps its summary in its own storage and shares it through `LinkProvider` (authority `app.foreverhome.link`); each checks the other is signed with that app's own key (pinned SHA-256 fingerprints in `Link.java`). It never leaves the phone, except that the page keeps the last Golden Nest summary in its own storage in Claude (`fh/nest`).
+
 **Rules it keeps:** it never reads Rightmove, Zoopla or OnTheMarket pages (their terms forbid it); listings only come in when you share or paste them. Claude may use only the listing's words. It never makes offers, signs anything or moves money.
 
 ## How updates reach the phone
@@ -45,7 +47,8 @@ The signing key is **not** in this repository. Every update must be signed with 
 Tests:
 ```
 node tests/logic.test.js
-AJ=/usr/lib/android-sdk/platforms/android-23/android.jar; mkdir -p out && javac -cp android/test/lib/org-json.jar:$AJ -d out $(find android/src -name '*.java') android/test/UpdateTest.java && java -cp out:android/test/lib/org-json.jar:$AJ app.foreverhome.UpdateTest
+python3 tests/link_check.py        # the Golden Nest link, in a headless browser
+AJ=/usr/lib/android-sdk/platforms/android-23/android.jar; mkdir -p out && javac -cp android/test/lib/org-json.jar:$AJ -d out $(find android/src -name '*.java') android/test/UpdateTest.java android/test/LinkTest.java && java -cp out:android/test/lib/org-json.jar:$AJ app.foreverhome.UpdateTest && java -cp out:android/test/lib/org-json.jar:$AJ app.foreverhome.LinkTest
 ```
 
 ## Sources behind the figures

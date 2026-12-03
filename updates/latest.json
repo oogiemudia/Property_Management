@@ -1,9 +1,9 @@
 {
-  "versionCode": 1,
-  "versionName": "1.0.0",
-  "apk": "https://raw.githubusercontent.com/oogiemudia/Property_Management/main/updates/forever-home-1.0.0.apk",
-  "sha256": "91e2af9b4b660bd66c0c60b656b75b117f245fb41f06b9b08bd01dc07c6fd138",
-  "size": 99316,
+  "versionCode": 2,
+  "versionName": "1.1.0",
+  "apk": "https://raw.githubusercontent.com/oogiemudia/Property_Management/main/updates/forever-home-1.1.0.apk",
+  "sha256": "da631229a2c949194baa148f97a85e520bc53f7629fdf21f47f9a4049bdeb6d7",
+  "size": 107508,
   "minSdk": 24,
-  "notes": "First version of Forever Home."
+  "notes": "Links with Golden Nest on your phone: your savings, monthly saving, cards, car finance and mortgage readiness come from Golden Nest, and your house hunt shows in Golden Nest."
 }

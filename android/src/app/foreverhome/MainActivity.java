@@ -688,6 +688,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean installAllowed() { return Updates.allowed(MainActivity.this); }
         @JavascriptInterface public void openInstallSettings() { launch(Updates.allowIntent(MainActivity.this)); }
 
+        // ---------------- Golden Nest, the family's money app on this phone (see Link.java)
+        @JavascriptInterface public boolean linkPut(String json) { return Link.put(MainActivity.this, json, Updates.myName(MainActivity.this)); }
+        @JavascriptInterface public String linkGet() { return Link.read(MainActivity.this); }
+        @JavascriptInterface public String linkPeerVersion() { return Link.peerVersion(MainActivity.this); }
+        @JavascriptInterface public boolean linkOpen() { return Link.open(MainActivity.this); }
+
         // ---------------- other apps and links
         @JavascriptInterface public boolean openUrl(String url) {
             if (url == null || !(url.startsWith("https://") || url.startsWith("http://") || url.startsWith("tel:") || url.startsWith("mailto:"))) return false;
