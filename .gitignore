@@ -1,0 +1,7 @@
+android/build/
+android/assets/
+*.jks
+*.keystore
+key.b64
+out/
+node_modules/

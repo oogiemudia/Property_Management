@@ -1,0 +1,110 @@
+// Checks the page's pure logic (between LOGIC-START and LOGIC-END in web/app.html). Run: node tests/logic.test.js
+const fs = require("fs"), path = require("path");
+const src = fs.readFileSync(path.join(__dirname, "..", "web", "app.html"), "utf8");
+const a = src.indexOf("/* =============================================================== LOGIC-START");
+const b = src.indexOf("/* =============================================================== LOGIC-END */");
+if (a < 0 || b < 0) throw new Error("logic markers not found");
+const L = new Function(src.slice(a, b) + "\nreturn L;")();
+let pass = 0, fail = 0;
+const ok = (c, what) => { if (c) pass++; else { fail++; console.log("FAIL:", what); } };
+const near = (x, y, d = 0.5) => Math.abs(x - y) <= d;
+
+// Stamp duty (GOV.UK, from 1 April 2025)
+ok(L.stampDuty(250000, true) === 0, "FTB £250k: none");
+ok(L.stampDuty(300000, true) === 0, "FTB £300k: none");
+ok(L.stampDuty(400000, true) === 5000, "FTB £400k: £5,000");
+ok(L.stampDuty(500000, true) === 10000, "FTB £500k: £10,000");
+ok(L.stampDuty(500001, true) === L.stampDuty(500001, false), "FTB over £500k: no relief");
+ok(L.stampDuty(300000, false) === 5000, "standard £300k: £5,000 (2,500 + 2,500)");
+ok(L.stampDuty(510000, false) === 15500, "standard £510k: £15,500");
+ok(L.stampDuty(0) === 0 && L.stampDuty(-5) === 0, "no price: none");
+
+// Mortgage payment
+ok(near(L.payment(200000, 5, 25), 1169.18, 0.05), "£200k 5% 25y ≈ £1,169.18: " + L.payment(200000, 5, 25));
+ok(near(L.payment(120000, 0, 10), 1000, 0.001), "0% rate: straight split");
+ok(L.payment(0, 5, 25) === 0, "no loan: nothing");
+
+// Affordability
+const m = {depositPct: 5, costs: {legal: 1200, survey: 900, moving: 300}, income1: 40000, income2: 25000, joint: true, rate: 5, term: 30};
+const af = L.afford(m, 280000);
+ok(af.deposit === 14000 && af.costs === 2400 && af.sdlt === 0 && af.cash === 16400 && af.loan === 266000, "afford £280k basics");
+ok(near(af.multiple, 266000 / 65000, 1e-9), "income multiple uses both incomes when joint");
+ok(L.afford({...m, joint: false}, 280000).income === 40000, "single income when not joint");
+ok(af.lisaOk && !L.afford(m, 460000).lisaOk, "LISA £450k limit");
+ok(af.stress > af.monthly, "stress payment is higher");
+
+// Ready-by
+const d0 = new Date(2026, 11, 1);
+const rb = L.readyBy(10000, 1000, 500, 0, d0);
+ok(rb && rb.months === 18 && rb.ym === "2028-06", "9,000 at £500/m: 18 months → June 2028: " + JSON.stringify(rb && {m: rb.months, ym: rb.ym}));
+const rbl = L.readyBy(10000, 0, 0, 400, d0);
+ok(rbl && rbl.months === 21, "LISA £400/m: bonus only on the first £333.33/m: " + (rbl && rbl.months));
+ok(L.readyBy(5000, 6000, 0, 0, d0).months === 0, "already enough: now");
+ok(L.readyBy(5000, 0, 0, 0, d0) === null, "saving nothing: never");
+
+// School stage on 31 August
+ok(L.school({y: 2020, m: 9}, 2025) === "Reception", "born Sep 2020: Reception from Sep 2025");
+ok(L.school({y: 2021, m: 8}, 2025) === "Reception", "born Aug 2021: Reception from Sep 2025");
+ok(L.school({y: 2021, m: 9}, 2025) === "Pre-school", "born Sep 2021: not yet");
+ok(L.school({y: 2015, m: 3}, 2026) === "Secondary · Year 7", "born Mar 2015: Year 7 in Sep 2026");
+ok(L.school({y: 2009, m: 1}, 2026) === "Sixth form / college", "17: sixth form");
+ok(L.school({y: 2030, m: 1}, 2026) === "Not born yet", "future child");
+
+// Bedroom standard
+const kids = [{y: 2014, sex: "f"}, {y: 2016, sex: "f"}, {y: 2018, sex: "m"}, {y: 2021, sex: "m"}];
+ok(L.bedrooms(kids, 0, 2026) === 3, "2026: girls 12+10 share, boys 8+5 share → couple + 2 = 3: " + L.bedrooms(kids, 0, 2026));
+ok(L.bedrooms(kids, 1, 2026) === 4, "plus a relative → 4");
+ok(L.bedrooms(kids, 0, 2029) === 3, "2029: boys 11+8 share (unpaired teen with same-sex under-10) → 3: " + L.bedrooms(kids, 0, 2029));
+ok(L.bedrooms(kids, 0, 2035) === 4, "2035: oldest girl 21 has her own → 4: " + L.bedrooms(kids, 0, 2035));
+ok(L.bedrooms([{y: 2016, sex: "f"}, {y: 2018, sex: "m"}], 0, 2026) === 3, "girl 10 and boy 8: teen girl alone, boy alone → 3");
+ok(L.bedrooms([{y: 2020, sex: "f"}, {y: 2022, sex: "m"}], 0, 2026) === 2, "two under-10s of any sex share → 2");
+const pl = L.plan({kids, relative: true, study: true}, 2027, 20);
+ok(pl.length === 20 && pl[0].year === 2027 && pl[0].rooms === pl[0].bedrooms + 1, "plan adds the study");
+ok(Math.max(...pl.map(p => p.rooms)) === 7, "7 rooms by 2046 if all four grown-ups stay, plus relative and study: " + Math.max(...pl.map(p => p.rooms)));
+ok(Math.max(...pl.map(p => p.roomsIfLeft)) === 5, "5 rooms at the busiest time while children are under 21: " + Math.max(...pl.map(p => p.roomsIfLeft)));
+ok(pl.find(p => p.year === 2046).roomsIfLeft === 3, "2046 with everyone grown up and gone: couple + relative + study = 3");
+
+// AHP weights
+const eq = L.weights({});
+ok(Object.values(eq).every(w => near(w, 1 / 9, 1e-9)), "no answers: equal weights");
+const w = L.weights({"price|space": 5, "price|freehold": 3});
+ok(w.price > w.freehold && w.freehold > w.space, "answers order the weights");
+ok(near(Object.values(w).reduce((s, x) => s + x, 0), 1, 1e-9), "weights add to 1");
+ok(L.pairs().length === 36, "9 criteria → 36 pairs");
+const bl = L.blend({price: .5}, {price: .1});
+ok(near(bl.price, .3, 1e-9), "blend averages");
+
+// Fit
+const brief = {bedsMin: 4, bedsTarget: 5, toilets: 2, freeholdOnly: true, maxPrice: 300000};
+const good = {x: {price: 240000, beds: 5, toilets: 2, tenure: "freehold"}, flags: [], r: {}};
+const lease = {x: {price: 240000, beds: 5, toilets: 2, tenure: "leasehold"}, flags: [], r: {}};
+const small = {x: {price: 240000, beds: 3, toilets: 1, tenure: "freehold"}, flags: [], r: {}};
+const fg = L.fit(good, brief, eq), fl = L.fit(lease, brief, eq), fs3 = L.fit(small, brief, eq);
+ok(fg.score > 70 && !fg.breakers.length, "good home scores well: " + fg.score);
+ok(fl.score <= 25 && fl.breakers.length === 1, "leasehold capped at 25 with a breaker: " + fl.score);
+ok(fs3.score <= 25 && fs3.breakers.some(x => /bedrooms/.test(x)), "too few bedrooms is a breaker");
+ok(L.fit({x: {price: 330000, beds: 5, tenure: "freehold"}, flags: []}, brief, eq).parts.find(p => p.id === "price").s < 0.6, "over budget scores low on price");
+ok(L.fit({x: {price: 360000, beds: 5, tenure: "freehold"}, flags: []}, brief, eq).breakers.some(x => /15%/.test(x)), "far over budget is a breaker");
+ok(L.fit({x: {tenure: "unknown"}, flags: [{level: "red"}, {level: "red"}]}, brief, eq).parts.find(p => p.id === "condition").s < 0.7, "red flags lower condition");
+ok(L.fit({x: {beds: 5, tenure: "freehold"}, r: {schools: 5}}, brief, eq).parts.find(p => p.id === "schools").s === 1, "5 stars = full marks");
+
+// Repeating jobs and reminders
+ok(L.nextDue("2026-12-03", "w") === "2026-12-10", "weekly");
+ok(L.nextDue("2026-12-31", "m") === "2027-01-28", "monthly from the 31st lands on the 28th");
+ok(L.nextDue("2026-11-15", "q") === "2027-02-15", "every 3 months");
+ok(L.nextDue("2026-11-15", "") === null, "one-off");
+const items = L.reminderItems([{title: "A", due: "2026-12-01"}, {title: "B", due: "2026-12-05", done: true}, {title: "C"}], [{viewing: "2026-12-10", x: {title: "Oak St"}}]);
+ok(items.length === 2 && items[0].k === "task" && items[1].from === "2026-12-08" && items[1].until === "2026-12-10", "reminder items: open dated jobs + viewing 2 days ahead");
+ok(L.daysBetween("2026-12-01", "2026-12-03") === 2, "days between");
+
+// Reading Claude's answer and shared text
+ok(L.json('Here you go:\n```json\n{"a":1,"b":{"c":2}}\n```')?.b?.c === 2, "JSON in a fence");
+ok(L.json("no json") === null && L.json("{broken") === null, "junk → null");
+ok(L.urlIn("Check out this property on Rightmove! https://www.rightmove.co.uk/properties/123456#/?channel=RES_BUY.") === "https://www.rightmove.co.uk/properties/123456#/?channel=RES_BUY", "URL pulled out, trailing dot dropped");
+ok(L.onlyLink("Check out this property on Rightmove! https://www.rightmove.co.uk/properties/123"), "a bare shared link is spotted");
+ok(!L.onlyLink("4 bed semi-detached house for sale. Freehold. Two bathrooms, garden, driveway, close to schools. https://x.co"), "a description with a link is not 'only a link'");
+ok(L.MATERIAL.length === 20 && L.MATERIAL.filter(x => x[0] === "A").length === 3, "material information parts");
+ok(L.money(1234.5) === "£1,235" && L.moneyK(162000) === "£162k" && L.num("£1,250") === 1250 && L.num("") === null, "formatting");
+
+console.log(`logic: ${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

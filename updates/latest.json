@@ -1,0 +1,9 @@
+{
+  "versionCode": 1,
+  "versionName": "1.0.0",
+  "apk": "https://raw.githubusercontent.com/oogiemudia/Property_Management/main/updates/forever-home-1.0.0.apk",
+  "sha256": "91e2af9b4b660bd66c0c60b656b75b117f245fb41f06b9b08bd01dc07c6fd138",
+  "size": 99316,
+  "minSdk": 24,
+  "notes": "First version of Forever Home."
+}

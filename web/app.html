@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Forever Home</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap">
+<style>
+/* VOICE: a calm, practical house-hunting companion for one family; plain words, no hype.
+   IDEA: the DG20 Care / Cap and Gown house style: a phone app of white cards on soft grey-blue, one blue accent.
+   PICTURE: the working tools are the picture: fit scores, the ready-by bar, the journey ladder, the room planner.
+   COLOUR and TYPE: blue accent, green for freehold and done, red for deal-breakers; Sora headings, Manrope text.
+   LAYOUT: phone-first single column (max 640px), sticky header, bottom tabs, a "Check a listing" button. */
+:root{
+  --bg:#E9EDF4; --surface:#FFFFFF; --surface-2:#F4F6FA; --line:#DEE3EC;
+  --fg:#111A2E; --muted:#5A6580; --faint:#8A93A8;
+  --accent:#3454D9; --accent-ink:#FFFFFF; --accent-text:#3454D9; --accent-soft:#E7ECFC;
+  --gold:#D9921F; --gold-soft:#FBF0DC;
+  --crit:#C93C55; --crit-soft:#FBE6EA;
+  --soon:#B87700; --soon-soft:#FAF0D9;
+  --ok:#17905F; --ok-soft:#E1F4EB;
+  --shadow:0 18px 50px rgba(17,26,46,.18);
+  --f-display:"Sora",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-body:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --r:18px; --r-sm:12px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+  --bg:#080C17; --surface:#121A2C; --surface-2:#19223A; --line:#263150;
+  --fg:#E9EDF7; --muted:#9AA5BF; --faint:#6E7A96;
+  --accent:#7F98FF; --accent-ink:#0B1020; --accent-text:#7F98FF; --accent-soft:#1E2950;
+  --gold:#F0B65A; --gold-soft:#3A2D14; --crit:#F27189; --crit-soft:#3D1A24;
+  --soon:#E6AA35; --soon-soft:#3A2E12; --ok:#3CC48F; --ok-soft:#123327;
+  --shadow:0 18px 50px rgba(0,0,0,.5); color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#080C17; --surface:#121A2C; --surface-2:#19223A; --line:#263150;
+  --fg:#E9EDF7; --muted:#9AA5BF; --faint:#6E7A96;
+  --accent:#7F98FF; --accent-ink:#0B1020; --accent-text:#7F98FF; --accent-soft:#1E2950;
+  --gold:#F0B65A; --gold-soft:#3A2D14; --crit:#F27189; --crit-soft:#3D1A24;
+  --soon:#E6AA35; --soon-soft:#3A2E12; --ok:#3CC48F; --ok-soft:#123327;
+  --shadow:0 18px 50px rgba(0,0,0,.5); color-scheme:dark;
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none !important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.45;overflow-x:clip;
+  padding-left:max(16px, env(safe-area-inset-left,0px));padding-right:max(16px, env(safe-area-inset-right,0px));
+  padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.app{max-width:640px;margin:0 auto}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+h1,h2,h3,h4{margin:0;text-wrap:balance}
+p{margin:0}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+/* header */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:12px 10px;display:flex;align-items:center;gap:12px;border-bottom:1px solid transparent}
+.top.scrolled{border-bottom-color:var(--line)}
+.logo{width:40px;height:40px;border-radius:12px;background:var(--accent);display:grid;place-items:center;flex:none}
+.logo svg{width:26px;height:26px}
+.top .who{flex:1;min-width:0}
+.top .who strong{display:block;font:600 17px/1.2 var(--f-display)}
+.top .who span{display:block;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;color:var(--fg);flex:none;position:relative}
+.dot{position:absolute;top:7px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--crit)}
+/* blocks */
+.view{display:flex;flex-direction:column;gap:18px;padding-top:6px}
+.sec{display:flex;flex-direction:column;gap:10px}
+.sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.sec-h h2{font:600 21px/1.15 var(--f-display)}
+.link{background:none;border:0;color:var(--accent-text);font-weight:700;font-size:13.5px;padding:6px 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:10px}
+.card h3{font:600 16px/1.25 var(--f-display)}
+.list{display:flex;flex-direction:column;gap:10px}
+.empty{color:var(--muted);text-align:center;padding:22px 14px;border:1px dashed var(--line);border-radius:var(--r);font-size:14px;display:flex;flex-direction:column;gap:10px;align-items:center}
+.hint{font-size:12.5px;color:var(--muted)}
+.notice{background:var(--accent-soft);border-radius:var(--r-sm);padding:10px 12px;font-size:13.5px}
+.notice.warn{background:var(--soon-soft)}
+.notice.bad{background:var(--crit-soft)}
+.notice.good{background:var(--ok-soft)}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.row.between{justify-content:space-between}
+.grow{flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:14.5px;color:var(--fg);text-decoration:none}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.quiet{background:var(--surface-2)}
+.btn.danger{color:var(--crit)}
+.btn.small{min-height:36px;padding:6px 12px;font-size:13.5px}
+.btn:disabled{opacity:.55;cursor:default}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 12px;font-size:13.5px;font-weight:600;min-height:36px}
+.chip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-text)}
+.tag{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700;white-space:nowrap}
+.tag.ok{background:var(--ok-soft);color:var(--ok)} .tag.bad{background:var(--crit-soft);color:var(--crit)}
+.tag.warn{background:var(--soon-soft);color:var(--soon)} .tag.info{background:var(--accent-soft);color:var(--accent-text)}
+.tag.plain{background:var(--surface-2);color:var(--muted)}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:700;color:var(--muted)}
+input[type=text],input[type=number],input[type=date],input[type=month],input[type=time],select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);padding:9px 12px;font-size:16px;font-weight:500;color:var(--fg)}
+textarea{min-height:120px;resize:vertical;line-height:1.45}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-weight:600}
+.toggle input{width:22px;height:22px;accent-color:var(--accent)}
+/* big figures */
+.big{font:700 clamp(30px,8vw,40px)/1.05 var(--f-display);letter-spacing:-.01em}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kpi{background:var(--surface-2);border-radius:var(--r-sm);padding:10px 12px}
+.kpi b{display:block;font:700 19px/1.2 var(--f-display)}
+.kpi span{font-size:12.5px;color:var(--muted)}
+.bar{height:10px;border-radius:6px;background:var(--surface-2);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:6px}
+.bar.ok i{background:var(--ok)}
+/* homes */
+.home{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;text-align:left;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px;color:var(--fg)}
+.score{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;font:700 20px/1 var(--f-display);background:var(--accent-soft);color:var(--accent-text)}
+.score.hi{background:var(--ok-soft);color:var(--ok)} .score.lo{background:var(--crit-soft);color:var(--crit)}
+.score small{display:block;font:600 10px/1 var(--f-body);margin-top:2px;opacity:.8}
+.home b{font:600 15px/1.3 var(--f-display);display:block}
+.home .meta{font-size:13px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:3px}
+.parts{display:flex;flex-direction:column;gap:7px}
+.part{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:13px}
+.part .w{color:var(--faint);text-align:right}
+dl.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 14px;margin:0;font-size:14px}
+dl.facts dt{color:var(--muted);font-weight:600}
+dl.facts dd{margin:0}
+dl.facts dd q{display:block;font-size:12px;color:var(--faint);quotes:"“" "”"}
+.flag{display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.flag i{width:10px;height:10px;border-radius:50%;flex:none;margin-top:5px;background:var(--faint)}
+.flag.red i{background:var(--crit)} .flag.amber i{background:var(--gold)} .flag.green i{background:var(--ok)}
+.flag small{display:block;color:var(--muted);font-size:12.5px}
+ol.qs{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}
+.thumbs img{width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.rate{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;font-size:14px}
+.stars{display:flex;gap:4px}
+.stars button{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);font-weight:700}
+.stars button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.check{display:flex;align-items:center;gap:10px;min-height:40px;font-size:14px}
+.check input{width:20px;height:20px;accent-color:var(--accent);flex:none}
+/* journey */
+.steps{display:flex;flex-direction:column;gap:0}
+.step{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;position:relative;padding-bottom:16px}
+.step::before{content:"";position:absolute;left:15px;top:32px;bottom:0;width:2px;background:var(--line)}
+.step:last-child::before{display:none}
+.step .n{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;background:var(--surface);border:2px solid var(--line);color:var(--muted);z-index:1}
+.step.done .n{background:var(--ok);border-color:var(--ok);color:#fff}
+.step.now .n{border-color:var(--accent);color:var(--accent-text)}
+.step h3{font:600 15.5px/1.3 var(--f-display)}
+.step details{margin-top:4px}
+.step summary{cursor:pointer;color:var(--accent-text);font-weight:700;font-size:13px;min-height:32px;display:flex;align-items:center}
+/* tables */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:700;font-size:12.5px}
+td.r,th.r{text-align:right}
+tr.peak td{background:var(--accent-soft)}
+table.tight{font-size:13px} table.tight th,table.tight td{padding:6px 5px}
+/* this or that */
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.pick{min-height:70px;border-radius:14px;border:1px solid var(--line);background:var(--surface-2);font:600 15px/1.3 var(--f-display);padding:10px}
+.scale{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.scale button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:12px;font-weight:700;padding:4px}
+.wbars{display:flex;flex-direction:column;gap:8px}
+.wbar{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:8px;align-items:center;font-size:13px}
+.wbar .two{display:flex;flex-direction:column;gap:3px}
+.wbar .two .bar{height:7px}
+.wbar .two .bar.b i{background:var(--gold)}
+/* tabs, fab, sheet, toast */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabs .in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.tabs a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 8px;color:var(--muted);text-decoration:none;font-size:11px;font-weight:700;position:relative}
+.tabs a[aria-current="page"]{color:var(--accent)}
+.tabs .ic{width:22px;height:22px}
+.fab{position:fixed;right:max(16px, env(safe-area-inset-right,0px));bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:6;display:flex;align-items:center;gap:8px;min-height:48px;padding:10px 18px 10px 12px;border-radius:999px;border:0;background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:14.5px;box-shadow:var(--shadow)}
+.fab .ic{width:22px;height:22px}
+dialog.sheet{border:0;padding:0;margin:auto auto 0;width:min(640px,100%);max-width:100%;max-height:90vh;border-radius:22px 22px 0 0;background:var(--surface);color:var(--fg);box-shadow:var(--shadow)}
+dialog.sheet::backdrop{background:rgba(0,0,0,.55)}
+.sheet-in{padding:14px max(18px, env(safe-area-inset-left,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(18px, env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+.sheet-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sheet-h h2{font:600 19px/1.2 var(--f-display)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(132px + env(safe-area-inset-bottom,0px));z-index:20;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;max-width:min(92vw,520px);display:flex;gap:12px;align-items:center;box-shadow:var(--shadow)}
+#toast button{background:none;border:0;color:var(--accent-soft);font-weight:800}
+.spin{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--accent-soft);border-top-color:var(--accent);animation:sp 1s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.spin{animation:none}}
+@media (max-width:420px){.tabs a{font-size:10px}.part,.wbar{grid-template-columns:7em minmax(0,1fr) 2.6em}.wbar{grid-template-columns:7em minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7M5 10v10h5v-6h4v6h5V10"/></symbol>
+  <symbol id="i-homes" viewBox="0 0 24 24"><path d="M2.5 12 8 7.5l5.5 4.5M4 11v8h8v-8M13 7l4.5-3.5L22 7M15 9.5h5.5V19H15"/></symbol>
+  <symbol id="i-pound" viewBox="0 0 24 24"><path d="M15.5 6.5A3.8 3.8 0 0 0 9 9.2V12H7m2 0h6m-6 0v2.6c0 1.6-.9 3-2.5 3.4H17"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4m0 0h11l-2 4 2 4H5"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm-6 9a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 3 6"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5 10 17l9-10"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19 12h2M3 12h2M12 3v2M12 19v2M17 7l1.4-1.4M5.6 18.4 7 17M17 17l1.4 1.4M5.6 5.6 7 7"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h10v10H9zM5 15V5h10"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9h.01"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6l8-3Z"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+</svg>
+
+<div class="app">
+  <header class="top" id="top">
+    <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="#fff" d="M12 3 2.5 11H5v9h5v-5.5h4V20h5v-9h2.5Z"/><rect x="7" y="12.5" width="2.4" height="2.4" fill="#F2B640"/><rect x="14.6" y="12.5" width="2.4" height="2.4" fill="#F2B640"/></svg></div>
+    <div class="who"><strong>Forever Home</strong><span id="subline">Loading…</span></div>
+    <button class="iconbtn" type="button" id="tasksBtn" aria-label="Jobs to do"><svg class="ic"><use href="#i-list"/></svg><span class="dot" id="tasksDot" hidden></span></button>
+    <button class="iconbtn" type="button" id="setBtn" aria-label="Settings"><svg class="ic"><use href="#i-gear"/></svg><span class="dot" id="setDot" hidden></span></button>
+  </header>
+  <main id="main"><div class="view"><div class="empty"><span class="spin"></span>Opening your house hunt…</div></div></main>
+</div>
+
+<nav class="tabs" aria-label="Sections">
+  <div class="in">
+    <a href="#home" data-tab="home"><svg class="ic"><use href="#i-home"/></svg>Home</a>
+    <a href="#homes" data-tab="homes"><svg class="ic"><use href="#i-homes"/></svg>Homes</a>
+    <a href="#money" data-tab="money"><svg class="ic"><use href="#i-pound"/></svg>Money</a>
+    <a href="#journey" data-tab="journey"><svg class="ic"><use href="#i-flag"/></svg>Journey</a>
+    <a href="#family" data-tab="family"><svg class="ic"><use href="#i-people"/></svg>Family</a>
+  </div>
+</nav>
+<button class="fab" id="checkFab" type="button"><svg class="ic"><use href="#i-spark"/></svg>Check a listing</button>
+<dialog class="sheet" id="sheet"><div class="sheet-in" id="sheetIn"></div></dialog>
+<div id="toast" hidden role="status"></div>
+
+<script>
+(function () {
+"use strict";
+/* =============================================================== LOGIC-START
+   Pure functions, no page access: tested in Node by tests/logic.test.js. */
+const L = {};
+L.PAGE_VERSION = "1.0.0+2026-12-03";
+
+L.money = n => (n == null || !isFinite(n)) ? "—" : "£" + Math.round(n).toLocaleString("en-GB");
+L.moneyK = n => (n == null || !isFinite(n)) ? "—" : (Math.abs(n) >= 1000 ? "£" + (Math.round(n / 1000)).toLocaleString("en-GB") + "k" : L.money(n));
+L.num = v => { if (v == null || v === "") return null; const n = Number(String(v).replace(/[£,\s]/g, "")); return isFinite(n) ? n : null; };
+
+/* Stamp Duty Land Tax, England, from 1 April 2025. First-time buyers: none up to £300,000, 5% on £300,001–£500,000;
+   over £500,000 no relief. Standard: 0% to £125k, 2% to £250k, 5% to £925k, 10% to £1.5m, 12% above. */
+L.stampDuty = (price, firstTime = true) => {
+  if (!(price > 0)) return 0;
+  if (firstTime && price <= 500000) return Math.max(0, price - 300000) * 0.05;
+  const bands = [[125000, 0], [250000, .02], [925000, .05], [1500000, .10], [Infinity, .12]];
+  let tax = 0, low = 0;
+  for (const [top, rate] of bands) { if (price > low) tax += (Math.min(price, top) - low) * rate; low = top; }
+  return tax;
+};
+L.LISA_CAP = 450000;
+
+L.payment = (loan, ratePct, years) => {
+  if (!(loan > 0) || !(years > 0)) return 0;
+  const r = ratePct / 100 / 12, n = years * 12;
+  return r === 0 ? loan / n : loan * r / (1 - Math.pow(1 + r, -n));
+};
+
+/* What a price needs: deposit, costs, loan, the income a lender would want at 4.5x and 5.5x. */
+L.afford = (m, price) => {
+  const p = price > 0 ? price : 0;
+  const deposit = p * (m.depositPct || 5) / 100;
+  const costs = Object.values(m.costs || {}).reduce((s, v) => s + (L.num(v) || 0), 0);
+  const sdlt = L.stampDuty(p, true);
+  const loan = Math.max(0, p - deposit);
+  const income = (L.num(m.income1) || 0) + (m.joint ? (L.num(m.income2) || 0) : 0);
+  return {
+    price: p, deposit, costs, sdlt, cash: deposit + costs + sdlt, loan,
+    need45: loan / 4.5, need55: loan / 5.5, income, multiple: income > 0 ? loan / income : null,
+    monthly: L.payment(loan, L.num(m.rate) || 5, L.num(m.term) || 30),
+    stress: L.payment(loan, (L.num(m.rate) || 5) + 2, L.num(m.term) || 30),
+    lisaOk: p <= L.LISA_CAP
+  };
+};
+
+/* Months until savings (plus LISA payments with their 25% bonus, bonus capped at £1,000 a year) reach the target. */
+L.readyBy = (target, saved, monthly, lisaMonthly, from) => {
+  const start = from || new Date();
+  let have = saved || 0, m = 0;
+  const lm = Math.min(lisaMonthly || 0, 4000 / 12);
+  const per = (monthly || 0) + lm * 1.25 + Math.max(0, (lisaMonthly || 0) - lm);
+  if (have >= target) return {months: 0, ym: L.ym(start), date: start};
+  if (per <= 0) return null;
+  while (have < target && m < 600) { have += per; m++; }
+  if (have < target) return null;
+  const d = new Date(start.getFullYear(), start.getMonth() + m, 1);
+  return {months: m, ym: L.ym(d), date: d};
+};
+L.ym = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+L.monthName = ym => { if (!ym) return "—"; const [y, m] = ym.split("-").map(Number); return new Date(y, m - 1, 1).toLocaleDateString("en-GB", {month: "long", year: "numeric"}); };
+
+/* Age on 31 August of a year (England's school year cut-off), from birth year and month (1-12). */
+L.ageAug = (kid, year) => year - kid.y - ((kid.m || 6) > 8 ? 1 : 0);
+L.school = (kid, year) => {
+  const a = L.ageAug(kid, year);       // the school year starting that September
+  if (a < 4) return a < 0 ? "Not born yet" : "Pre-school";
+  if (a === 4) return "Reception";
+  if (a <= 10) return "Primary · Year " + (a - 4);
+  if (a <= 15) return "Secondary · Year " + (a - 4);
+  if (a <= 17) return "Sixth form / college";
+  return "Adult";
+};
+
+/* The government's bedroom standard (English Housing Survey): a room for the couple, each other person 21+,
+   each same-sex pair aged 10-20, each pair of under-10s; an unpaired 10-20 shares with a same-sex under-10 if
+   possible; anyone left gets their own. Ages use the age reached during that year. */
+L.bedrooms = (kids, adults, year) => {
+  let rooms = 1 + (adults || 0);
+  const teen = {f: 0, m: 0}, small = {f: 0, m: 0};
+  for (const k of kids || []) {
+    const a = year - k.y;
+    if (a < 0) continue;
+    if (a >= 21) rooms++;
+    else if (a >= 10) teen[k.sex === "f" ? "f" : "m"]++;
+    else small[k.sex === "f" ? "f" : "m"]++;
+  }
+  for (const s of ["f", "m"]) {
+    rooms += Math.floor(teen[s] / 2);
+    if (teen[s] % 2) { rooms++; if (small[s] > 0) small[s]--; }
+  }
+  rooms += Math.ceil((small.f + small.m) / 2);
+  return rooms;
+};
+L.plan = (fam, fromYear, years) => {
+  const kids = (fam.kids || []).filter(k => k && k.y);
+  const adults = fam.relative ? 1 : 0;
+  const out = [];
+  for (let y = fromYear; y < fromYear + years; y++) {
+    const bed = L.bedrooms(kids, adults, y), young = L.bedrooms(kids.filter(k => y - k.y < 21), adults, y), st = fam.study ? 1 : 0;
+    out.push({year: y, bedrooms: bed, rooms: bed + st, roomsIfLeft: young + st, stages: kids.map(k => L.school(k, y))});
+  }
+  return out;
+};
+
+/* What matters, compared in pairs (AHP): picks on a 1/3/5 scale, weights by the geometric mean of each row. */
+L.CRITERIA = [
+  ["price", "Price"], ["space", "Space and bedrooms"], ["freehold", "Freehold certainty"], ["condition", "Good condition"],
+  ["commuteA", "Your journey to work"], ["commuteB", "Wife's journey to work"], ["schools", "Good schools"],
+  ["area", "Safe, quiet area"], ["garden", "Garden and parking"]
+];
+L.pairs = () => { const p = []; for (let i = 0; i < L.CRITERIA.length; i++) for (let j = i + 1; j < L.CRITERIA.length; j++) p.push([L.CRITERIA[i][0], L.CRITERIA[j][0]]); return p; };
+L.weights = answers => {
+  const ids = L.CRITERIA.map(c => c[0]), n = ids.length, M = ids.map(() => ids.map(() => 1));
+  for (const [key, v] of Object.entries(answers || {})) {
+    const [a, b] = key.split("|"), i = ids.indexOf(a), j = ids.indexOf(b);
+    if (i < 0 || j < 0 || !v) continue;
+    M[i][j] = v; M[j][i] = 1 / v;       // v: 5 a much more, 3 a bit more, 1 same, 1/3, 1/5
+  }
+  const g = M.map(r => Math.pow(r.reduce((p, x) => p * x, 1), 1 / n));
+  const sum = g.reduce((s, x) => s + x, 0);
+  const w = {};
+  ids.forEach((id, i) => { w[id] = g[i] / sum; });
+  return w;
+};
+L.blend = (a, b) => { const w = {}; for (const [id] of L.CRITERIA) w[id] = ((a[id] || 0) + (b[id] || 0)) / 2; return w; };
+
+/* How well a home fits: each part scored 0-1, weighted by what matters to the family. */
+L.fit = (h, brief, w) => {
+  const x = h.x || {}, r = h.r || {};
+  const price = L.num(x.price), beds = L.num(x.beds), wcs = L.num(x.toilets != null ? x.toilets : x.baths);
+  const max = L.num(brief.maxPrice) || 0, bmin = brief.bedsMin || 4, bt = brief.bedsTarget || 5;
+  const star = k => r[k] ? (r[k] - 1) / 4 : 0.5;
+  const s = {};
+  if (price == null || !max) s.price = 0.5;
+  else s.price = price <= max * 0.85 ? 1 : price <= max ? 1 - 0.4 * (price - max * 0.85) / (max * 0.15) : Math.max(0, 0.6 - 0.6 * (price - max) / (max * 0.15));
+  if (beds == null) s.space = 0.5;
+  else s.space = beds >= bt ? 1 : beds >= bmin ? 0.7 : Math.max(0, 0.3 - 0.15 * (bmin - beds - 1));
+  if (wcs != null && wcs < (brief.toilets || 2)) s.space *= 0.75;
+  const t = (x.tenure || "unknown").toLowerCase();
+  s.freehold = t === "freehold" ? 1 : t === "unknown" ? 0.4 : t === "share of freehold" ? 0.3 : 0;
+  const flags = (h.flags || []);
+  const red = flags.filter(f => f.level === "red").length, amber = flags.filter(f => f.level === "amber").length;
+  s.condition = r.condition ? star("condition") : Math.max(0, Math.min(1, 1 - 0.18 * red - 0.07 * amber));
+  for (const k of ["commuteA", "commuteB", "schools", "area", "garden"]) s[k] = star(k);
+  let total = 0;
+  const parts = L.CRITERIA.map(([id, label]) => { const wt = w[id] || 1 / L.CRITERIA.length; total += wt * s[id]; return {id, label, s: s[id], w: wt}; });
+  const breakers = [];
+  if (brief.freeholdOnly && (t === "leasehold" || t === "share of freehold")) breakers.push("Leasehold, and your brief says freehold only");
+  if (beds != null && beds < bmin) breakers.push("Fewer than " + bmin + " bedrooms");
+  if (price != null && max && price > max * 1.15) breakers.push("More than 15% over your top price");
+  let score = Math.round(total * 100);
+  if (breakers.length) score = Math.min(score, 25);
+  return {score, parts, breakers};
+};
+
+/* Material information a listing should give (National Trading Standards Parts A, B and C). */
+L.MATERIAL = [
+  ["A", "price", "Price"], ["A", "tenure", "Tenure"], ["A", "councilTax", "Council tax band"],
+  ["B", "propertyType", "Property type"], ["B", "construction", "Construction"], ["B", "rooms", "Number and type of rooms"],
+  ["B", "electricity", "Electricity"], ["B", "water", "Water"], ["B", "sewerage", "Sewerage"], ["B", "heating", "Heating"],
+  ["B", "broadband", "Broadband"], ["B", "mobile", "Mobile signal"], ["B", "parking", "Parking"],
+  ["C", "restrictions", "Restrictions (covenants)"], ["C", "rights", "Rights and easements"], ["C", "flood", "Flood risk"],
+  ["C", "planning", "Planning permission"], ["C", "accessibility", "Accessibility"], ["C", "coalfield", "Coalfield or mining area"],
+  ["C", "buildingSafety", "Building safety"]
+];
+
+/* The next date for a job that repeats: "w" weekly, "m" monthly, "q" every 3 months; null if it doesn't. */
+L.nextDue = (due, every) => {
+  if (!every || !due) return null;
+  const [y, m, d] = due.split("-").map(Number);
+  const dt = every === "w" ? new Date(y, m - 1, d + 7) : new Date(y, m - 1 + (every === "q" ? 3 : 1), Math.min(d, 28));
+  return L.iso(dt);
+};
+L.iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+L.today = () => L.iso(new Date());
+L.daysBetween = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 86400000);
+
+/* Reminder list for the phone: every open job, plus viewing days. */
+L.reminderItems = (tasks, homes) => {
+  const items = (tasks || []).filter(t => !t.done && t.due).map(t => ({title: t.title, from: t.due, k: "task"}));
+  for (const h of homes || []) if (h.viewing) {
+    const d = new Date(h.viewing + "T12:00:00"); d.setDate(d.getDate() - 2);
+    items.push({title: "Viewing: " + (h.x && h.x.title || "a home"), from: L.iso(d), until: h.viewing, k: "date"});
+  }
+  return items;
+};
+
+/* Pulls the JSON object out of Claude's answer, even with words or a code fence around it. */
+L.json = text => {
+  if (!text) return null;
+  const a = text.indexOf("{"), b = text.lastIndexOf("}");
+  if (a < 0 || b <= a) return null;
+  try { return JSON.parse(text.slice(a, b + 1)); } catch (e) { return null; }
+};
+L.urlIn = text => { const m = /https:\/\/[^\s"'<>]+/.exec(text || ""); return m ? m[0].replace(/[).,]+$/, "") : null; };
+L.onlyLink = text => { const t = (text || "").trim(); const u = L.urlIn(t); return !!u && t.replace(u, "").replace(/check out this property|on rightmove|on zoopla|on onthemarket|[!.:\-–]/gi, "").trim().length < 60; };
+/* =============================================================== LOGIC-END */
+if (typeof module !== "undefined" && module.exports) { module.exports = L; }
+else {
+
+/* =============================================================== facts from the research (3 Dec 2026) */
+const AREAS = [
+  // council, county, semi avg, detached avg (ONS, Sep 2026), leasehold share of houses sold 2025 (homecost.uk / Land Registry), typical 4-bed asking (home.co.uk)
+  ["Burnley", "Lancs", 162000, 252000, 58.6, null], ["Hyndburn", "Lancs", 166000, 249000, 63.4, 299975],
+  ["Blackburn with Darwen", "Lancs", 182000, 290000, null, null], ["Pendle", "Lancs", 184000, 300000, null, 399950],
+  ["Wigan", "GM", 207000, 324000, 49.2, 335000], ["Chorley", "Lancs", 216000, 348000, null, null],
+  ["Rossendale", "Lancs", 217000, 364000, null, null], ["Bolton", "GM", 222000, 375000, 61.3, 395000],
+  ["Rochdale", "GM", 229000, 368000, 52.1, 362500], ["Oldham", "GM", 247000, 380000, 61.5, null],
+  ["Tameside", "GM", 247000, 376000, null, null], ["Bury", "GM", 274000, 419000, 56.3, null],
+  ["Salford", "GM", 285000, 443000, null, null], ["Manchester", "GM", 332000, 483000, null, null],
+  ["Stockport", "GM", 353000, 562000, null, null], ["Trafford", "GM", 446000, 792000, null, null]
+];
+
+const STEPS = [
+  {id: "ready", t: "Get mortgage-ready", d: "Clean credit file, BNPL stopped, no new credit, 3–6 months of tidy bank statements and payslips. Lenders read about 6 months of statements.", money: "Nothing yet"},
+  {id: "aip", t: "Agreement in principle", d: "A broker or lender's early estimate of what you can borrow. Usually a soft credit check; lasts 30–90 days. Ask how car finance and your second job are counted.", money: "Usually free"},
+  {id: "view", t: "View homes", d: "Check tenure on every listing, look up the street's sold prices, view at different times, use the viewing checklist.", money: "Nothing"},
+  {id: "offer", t: "Make an offer", d: "Offer \"subject to contract\" and subject to survey. Nothing is binding in England until exchange.", money: "Nothing"},
+  {id: "solicitor", t: "Instruct a solicitor", d: "Conveyancing is the longest stage, often 8–16 weeks. Ask before instructing whether they'll use your LISA at exchange.", money: "Legal fees (part up front)"},
+  {id: "mortgage", t: "Full mortgage application", d: "Hard credit check and the lender's valuation. The lender checks your whole deposit now.", money: "Valuation fee if charged; proof of full deposit"},
+  {id: "searches", t: "Searches", d: "Local authority, water and drainage, environmental, and a coal mining report (CON29M) in mining areas like Hyndburn.", money: "Search fees, paid up front"},
+  {id: "survey", t: "Level 3 survey", d: "For an older terrace or anything pre-1919. If it finds problems: renegotiate, ask for repairs, or walk away.", money: "About £750–£1,000 for a £100k–£250k home"},
+  {id: "exchange", t: "Exchange contracts", d: "Now it's binding. Buildings insurance must start today. LISA money can be used, then completion must follow within 90 days.", money: "Exchange deposit (often agreed below 10%)"},
+  {id: "complete", t: "Completion: the keys", d: "Money moves, you become the owner. First-time buyers pay no stamp duty up to £300,000.", money: "Rest of the deposit, legal fees, moving"}
+];
+
+const CHECKLIST = ["Damp: stains, tide marks, musty smell, bubbling paint", "Roof, chimney, gutters and downpipes from the street", "Cracks in walls; doors that stick; sloping floors",
+  "Boiler: age and last service; radiators warm", "Fuse box (consumer unit) looks modern; ask for an electrical certificate", "Windows: double glazing, rot, condensation",
+  "Cellar: damp or water", "Loft: space to convert later?", "Two toilets (or room for a second)", "Parking for your car", "Garden and outdoor space", "Mobile signal in every room",
+  "Noise: road, rail, neighbours", "Ask: freehold? Any chief rent or estate charge?", "Ask: how long on the market? Why selling?", "Ask: chain, and when they could move"];
+
+const SUGGESTED = [
+  {title: "Pay into your LISA this month", every: "m", days: 0},
+  {title: "Check your credit file (Experian, Equifax, TransUnion)", every: "q", days: 2},
+  {title: "No BNPL and no new credit before the mortgage", every: "m", days: 5},
+  {title: "Save this month's home money", every: "m", days: 1},
+  {title: "Book a mortgage broker for an agreement in principle", every: "", days: 60},
+  {title: "Set up Rightmove, Zoopla and OnTheMarket alerts for your areas", every: "", days: 3}
+];
+
+const DEFAULTS = {
+  brief: {bedsMin: 4, bedsTarget: 5, toilets: 2, freeholdOnly: true, maxPrice: 300000, areas: [], must: [], never: ["Leasehold", "Auction"]},
+  money: {depositPct: 5, saved: 0, monthly: 0, lisaMonthly: 0, income1: "", income2: "", joint: false, rate: 5, term: 30, car: 506.53, other: 0,
+    costs: {legal: 1200, survey: 900, moving: 300}},
+  family: {names: {a: "Godswill", b: "My wife"}, kids: [], relative: true, study: true},
+  answers: {a: {}, b: {}},
+  journey: {},
+  settings: {remindTime: "19:00"}
+};
+const MUSTS = ["Downstairs WC", "Loft to convert", "Off-road parking", "Garden", "Near a station", "Near primary school", "Cellar"];
+const NEVERS = ["Leasehold", "Auction", "Flood zone", "Estate charge", "Chief rent", "Main road"];
+
+/* =============================================================== helpers */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const HAS_APP = !!(window.HomeApp && typeof window.HomeApp.platform === "function");
+const ON_PHONE_COPY = location.host === "appassets.androidplatform.net";
+function bridge(name, ...args) {
+  if (!HAS_APP || typeof window.HomeApp[name] !== "function") return null;
+  try { return window.HomeApp[name](...args); } catch (e) { return null; }
+}
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+let toastTimer;
+function toast(msg, action) {
+  const t = $("#toast");
+  t.innerHTML = `<span>${esc(msg)}</span>` + (action ? `<button type="button">${esc(action.label)}</button>` : "");
+  if (action) t.querySelector("button").onclick = () => { t.hidden = true; action.run(); };
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, action ? 7000 : 3500);
+}
+function copyText(text) {
+  if (bridge("copy", text)) { toast("Copied"); return; }
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast("Copied"), () => toast("Couldn't copy here"));
+  else toast("Couldn't copy here");
+}
+function openLink(url) {
+  if (!/^https:\/\//.test(url || "")) return;
+  if (!bridge("openUrl", url)) { const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; a.click(); }
+}
+
+/* =============================================================== the store: Claude's database, a copy on the phone, an outbox */
+const S = {state: clone(DEFAULTS), tasks: [], homes: [], mode: "loading", note: "", db: null, loaded: false};
+const merge = (base, over) => {
+  const out = clone(base);
+  for (const [k, v] of Object.entries(over || {})) out[k] = (v && typeof v === "object" && !Array.isArray(v) && base[k] && typeof base[k] === "object" && !Array.isArray(base[k])) ? merge(base[k], v) : v;
+  return out;
+};
+function fromMirror() {
+  const raw = ON_PHONE_COPY || HAS_APP ? bridge("loadMirror") : lsGet("fh-mirror");
+  if (!raw) return false;
+  try {
+    const m = JSON.parse(raw);
+    S.state = merge(DEFAULTS, m.state);
+    S.tasks = Array.isArray(m.tasks) ? m.tasks : [];
+    S.homes = Array.isArray(m.homes) ? m.homes : [];
+    return true;
+  } catch (e) { return false; }
+}
+let mirrorT;
+function saveMirror() {
+  clearTimeout(mirrorT);
+  mirrorT = setTimeout(() => {
+    const s = JSON.stringify({state: S.state, tasks: S.tasks, homes: S.homes, at: Date.now(), v: L.PAGE_VERSION});
+    if (HAS_APP) bridge("saveMirror", s); else lsSet("fh-mirror", s);
+  }, 1500);
+}
+const writing = {};
+async function write(path, data) {      // one write at a time per document
+  if (S.mode === "phone") { bridge("outboxPush", JSON.stringify({op: data ? "set" : "delete", path, data: data || null})); saveMirror(); return; }
+  if (S.mode !== "cloud") { saveMirror(); return; }
+  const prev = writing[path] || Promise.resolve();
+  const next = prev.then(async () => {
+    try { if (data) await S.db.doc(path).set(data); else await S.db.doc(path).delete(); }
+    catch (e) {
+      if (e && e.code === "unavailable") { await new Promise(r => setTimeout(r, 800 + Math.random() * 800)); if (data) await S.db.doc(path).set(data); else await S.db.doc(path).delete(); }
+      else { toast(e && e.code === "quota_exceeded" ? "Claude's storage for this app is full" : "Couldn't save that change"); throw e; }
+    }
+  });
+  writing[path] = next.catch(() => {});
+  return next;
+}
+let stateT;
+function saveState(now) {
+  saveMirror();
+  clearTimeout(stateT);
+  const go = () => write("fh/state", clone(S.state));
+  if (now) go(); else stateT = setTimeout(go, 700);
+}
+function saveTasks() { saveMirror(); syncReminders(); write("fh/tasks", {list: clone(S.tasks)}); }
+function saveHome(h) { h.updated = Date.now(); saveMirror(); syncReminders(); return write("homes/" + h.id, clone(h)); }
+function deleteHome(h) { S.homes = S.homes.filter(x => x.id !== h.id); saveMirror(); syncReminders(); write("homes/" + h.id, null); }
+
+async function initStore() {
+  if (ON_PHONE_COPY) { S.mode = "phone"; fromMirror(); S.loaded = true; render(); return; }
+  if (HAS_APP) fromMirror();
+  let db = null;
+  try { if (window.claude && typeof window.claude.use === "function") db = await window.claude.use("db"); } catch (e) { db = null; }
+  if (!db) {
+    S.mode = "browser"; fromMirror(); S.loaded = true;
+    S.note = "Not signed in to Claude here, so changes stay in this browser only.";
+    render(); return;
+  }
+  S.db = db; S.mode = "cloud";
+  let got = 0;
+  const timer = setTimeout(() => { if (got < 3) { S.note = "Claude's storage isn't answering yet. What you see may be out of date."; S.loaded = true; render(); } }, 10000);
+  const ready = () => { if (++got === 3) { clearTimeout(timer); S.note = ""; S.loaded = true; flushOutbox(); offlineCopy(); } render(); saveMirror(); syncReminders(); };
+  const fail = e => { clearTimeout(timer); S.note = "Couldn't reach Claude's storage (" + (e && e.code || "error") + ")."; S.loaded = true; render(); };
+  let first = [true, true, true];
+  db.doc("fh/state").onSnapshot(s => { S.state = merge(DEFAULTS, s.exists ? s.data() : {}); if (first[0]) { first[0] = false; ready(); } else { render(); saveMirror(); } }, fail);
+  db.doc("fh/tasks").onSnapshot(s => { const d = s.exists ? s.data() : null; S.tasks = d && Array.isArray(d.list) ? clone(d.list) : []; if (first[1]) { first[1] = false; ready(); } else { render(); saveMirror(); syncReminders(); } }, fail);
+  db.collection("homes").onSnapshot(q => { S.homes = q.docs.map(d => clone(d.data())); if (first[2]) { first[2] = false; ready(); } else { render(); saveMirror(); syncReminders(); } }, fail);
+}
+async function flushOutbox() {
+  if (!HAS_APP || S.mode !== "cloud") return;
+  let ops = [];
+  try { ops = JSON.parse(bridge("peekOutbox") || "[]"); } catch (e) { ops = []; }
+  if (!ops.length) return;
+  let done = 0;
+  for (const o of ops) {
+    try { if (o.op === "set" && o.data) await S.db.doc(o.path).set(o.data); else if (o.op === "delete") await S.db.doc(o.path).delete(); done++; }
+    catch (e) { break; }
+  }
+  if (done) { bridge("ackOutbox", done); toast(done + " offline change" + (done === 1 ? "" : "s") + " saved to Claude"); }
+}
+async function offlineCopy() {
+  if (!HAS_APP || S.mode !== "cloud" || bridge("offlineVersion") === L.PAGE_VERSION) return;
+  try {
+    const r = await fetch("app.html", {cache: "no-store"});
+    const src = await r.text();
+    if (src.includes(L.PAGE_VERSION)) bridge("saveOfflineCopy", src, L.PAGE_VERSION);
+  } catch (e) {}
+}
+function syncReminders() {
+  if (!HAS_APP) return;
+  bridge("setReminders", JSON.stringify({time: S.state.settings.remindTime || "19:00", items: L.reminderItems(S.tasks, S.homes)}));
+}
+
+/* =============================================================== derived */
+const weights = () => L.blend(L.weights(S.state.answers.a), L.weights(S.state.answers.b));
+const fitOf = h => L.fit(h, S.state.brief, weights());
+const ranked = () => S.homes.filter(h => h.status !== "no").map(h => ({h, f: fitOf(h)})).sort((a, b) => b.f.score - a.f.score);
+const dueTasks = () => S.tasks.filter(t => !t.done && t.due && t.due <= L.today()).sort((a, b) => a.due.localeCompare(b.due));
+const scoreClass = n => n >= 70 ? "hi" : n < 40 ? "lo" : "";
+const tenureTag = t => { t = (t || "unknown").toLowerCase(); return t === "freehold" ? `<span class="tag ok">Freehold</span>` : t === "unknown" ? `<span class="tag plain">Tenure not stated</span>` : `<span class="tag bad">${esc(t[0].toUpperCase() + t.slice(1))}</span>`; };
+
+/* =============================================================== views */
+let view = "home", openId = null, checkDraft = {text: "", images: []}, checkBusy = false, upd = null;
+const VIEWS = ["home", "homes", "check", "money", "journey", "family", "tasks", "settings"];
+function go(v) { if (location.hash !== "#" + v) location.hash = v; else show(v); }
+function show(v) {
+  view = VIEWS.includes(v) ? v : "home";
+  if (view !== "homes") openId = null;
+  $$(".tabs a").forEach(a => a.setAttribute("aria-current", a.dataset.tab === view ? "page" : "false"));
+  $("#checkFab").hidden = view === "check";
+  render(true);
+  window.scrollTo(0, 0);
+}
+/* Never redraw under someone's fingers: while a text box has focus, the redraw waits until they leave it. */
+const typing = el => !!(el && el.matches && el.matches("#main input:not([type=checkbox]):not([type=radio]), #main textarea"));
+let rendering = false, again = false, waiting = false;
+document.addEventListener("focusout", () => setTimeout(() => { if (waiting && !typing(document.activeElement)) { waiting = false; render(); } }, 0));
+function render(force) {
+  if (!force && typing(document.activeElement)) { waiting = true; return; }
+  if (rendering) { again = true; return; }
+  rendering = true; waiting = false;
+  try { draw(); } finally { rendering = false; }
+  if (again) { again = false; setTimeout(render, 0); }
+}
+function draw() {
+  const m = $("#main");
+  const sub = {cloud: "Saved in Claude", phone: "Offline copy: changes sync later", browser: "Saved in this browser", loading: "Loading…"}[S.mode];
+  $("#subline").textContent = S.state.brief.bedsMin + "–" + S.state.brief.bedsTarget + " bed" + (S.state.brief.freeholdOnly ? " freehold" : "") + " · " + sub;
+  $("#tasksDot").hidden = !dueTasks().length;
+  $("#setDot").hidden = !(upd && upd.ready);
+  const html = ({home: vHome, homes: vHomes, check: vCheck, money: vMoney, journey: vJourney, family: vFamily, tasks: vTasks, settings: vSettings}[view] || vHome)();
+  const keep = document.activeElement && document.activeElement.id && m.contains(document.activeElement) ? document.activeElement.id : null;
+  m.innerHTML = `<div class="view">${S.note ? `<div class="notice warn">${esc(S.note)}</div>` : ""}${html}</div>`;
+  bind(m);
+  if (keep && document.getElementById(keep)) { const el = document.getElementById(keep); el.focus(); if (el.setSelectionRange && el.type === "text") { const n = el.value.length; try { el.setSelectionRange(n, n); } catch (e) {} } }
+}
+
+function vHome() {
+  const st = S.state, b = st.brief, a = L.afford(st.money, L.num(b.maxPrice) || 0);
+  const saved = (L.num(st.money.saved) || 0);
+  const rb = L.readyBy(a.cash, saved, L.num(st.money.monthly) || 0, L.num(st.money.lisaMonthly) || 0);
+  const pct = a.cash > 0 ? Math.min(100, Math.round(saved / a.cash * 100)) : 0;
+  const due = dueTasks(), top = ranked().slice(0, 3);
+  const doneSteps = STEPS.filter(s => (st.journey[s.id] || {}).done).length, next = STEPS.find(s => !(st.journey[s.id] || {}).done);
+  return `
+  ${upd && upd.ready ? `<div class="notice good row between"><span>App version <b>${esc(upd.readyName)}</b> is ready.</span><button class="btn small primary" data-act="install">Install now</button></div>` : ""}
+  <section class="card">
+    <div class="row between"><h3>Ready to buy by</h3><button class="link" data-go="money">Money ›</button></div>
+    <div class="big">${rb ? (rb.months === 0 ? "Now" : esc(L.monthName(rb.ym))) : "Add savings"}</div>
+    <div class="bar ${pct >= 100 ? "ok" : ""}"><i style="width:${pct}%"></i></div>
+    <p class="small muted">${L.money(saved)} saved of ${L.money(a.cash)} needed for a ${L.moneyK(a.price)} home (${st.money.depositPct}% deposit, buying costs${a.sdlt ? ", stamp duty" : ""}).${rb && rb.months ? " About " + rb.months + " months at your current saving." : ""}</p>
+  </section>
+  <section class="sec">
+    <div class="sec-h"><h2>Due now</h2><button class="link" data-go="tasks">All jobs ›</button></div>
+    ${due.length ? `<div class="list">${due.slice(0, 4).map(taskRow).join("")}</div>` : `<div class="empty">Nothing due. ${S.tasks.length ? "" : `<button class="btn small" data-act="suggest">Add suggested jobs</button>`}</div>`}
+  </section>
+  <section class="sec">
+    <div class="sec-h"><h2>Best fits so far</h2><button class="link" data-go="homes">All homes ›</button></div>
+    ${top.length ? `<div class="list">${top.map(({h, f}) => homeRow(h, f)).join("")}</div>` : `<div class="empty">No homes checked yet.<span class="hint">Share a listing's screenshots from Rightmove, Zoopla or OnTheMarket to Forever Home, or paste its description.</span><button class="btn primary" data-go="check">Check your first listing</button></div>`}
+  </section>
+  <section class="card">
+    <div class="row between"><h3>Buying journey</h3><button class="link" data-go="journey">Journey ›</button></div>
+    <div class="bar"><i style="width:${Math.round(doneSteps / STEPS.length * 100)}%"></i></div>
+    <p class="small">${doneSteps} of ${STEPS.length} steps done.${next ? ` Next: <b>${esc(next.t)}</b>.` : " You have the keys!"}</p>
+  </section>
+  <section class="card">
+    <h3>Your brief</h3>
+    <p class="small">${b.bedsMin}–${b.bedsTarget} bedrooms · ${b.toilets}+ toilets · ${b.freeholdOnly ? "freehold only" : "any tenure"} · up to ${L.money(L.num(b.maxPrice))}${b.areas.length ? " · " + esc(b.areas.join(", ")) : ""}</p>
+    <button class="link" data-go="family" style="align-self:flex-start">Change it ›</button>
+  </section>`;
+}
+
+function taskRow(t) {
+  const late = t.due && t.due < L.today() ? L.daysBetween(t.due, L.today()) : 0;
+  return `<div class="card" style="flex-direction:row;align-items:center;gap:12px;padding:10px 12px">
+    <button class="iconbtn" data-tick="${esc(t.id)}" aria-label="Done: ${esc(t.title)}"><svg class="ic"><use href="#i-check"/></svg></button>
+    <div class="grow"><b style="font-weight:700">${esc(t.title)}</b><div class="small muted">${t.due ? (late ? `<span style="color:var(--crit)">${late} day${late === 1 ? "" : "s"} late</span>` : t.due === L.today() ? "Due today" : "Due " + new Date(t.due + "T12:00").toLocaleDateString("en-GB", {day: "numeric", month: "short"})) : "No date"}${t.every ? " · repeats " + ({w: "weekly", m: "monthly", q: "every 3 months"}[t.every] || "") : ""}</div></div>
+  </div>`;
+}
+function homeRow(h, f) {
+  const x = h.x || {};
+  return `<button class="home" data-open="${esc(h.id)}">
+    <span class="score ${scoreClass(f.score)}">${f.score}<small>fit</small></span>
+    <span><b>${esc(x.title || "A home")}</b>
+    <span class="meta"><span class="num">${x.price ? L.money(x.price) : "Price ?"}</span><span>${x.beds != null ? esc(x.beds) + " bed" : ""}${x.toilets != null ? " · " + esc(x.toilets) + " WC" : ""}</span>${tenureTag(x.tenure)}${h.status && h.status !== "idea" ? `<span class="tag info">${esc(STATUS[h.status] || h.status)}</span>` : ""}</span>
+    ${f.breakers.length ? `<span class="meta" style="color:var(--crit)">${esc(f.breakers[0])}</span>` : x.area ? `<span class="meta">${esc(x.area)}</span>` : ""}</span>
+  </button>`;
+}
+const STATUS = {idea: "Checked", short: "Shortlist", viewing: "Viewing", offer: "Offer made", no: "Not for us"};
+
+let homesFilter = "all";
+function vHomes() {
+  if (openId) { const h = S.homes.find(x => x.id === openId); if (h) return vHome1(h); openId = null; }
+  const all = S.homes.map(h => ({h, f: fitOf(h)})).sort((a, b) => b.f.score - a.f.score);
+  const list = all.filter(({h}) => homesFilter === "all" ? h.status !== "no" : (h.status || "idea") === homesFilter);
+  return `<section class="sec">
+    <div class="sec-h"><h2>Homes</h2>${S.homes.length >= 2 ? `<button class="link" data-act="compare">Compare ›</button>` : ""}</div>
+    <div class="chips">${[["all", "All"], ["short", "Shortlist"], ["viewing", "Viewing"], ["offer", "Offer"], ["no", "Not for us"]].map(([k, l]) => `<button class="chip" data-filter="${k}" aria-pressed="${homesFilter === k}">${l}</button>`).join("")}</div>
+    ${list.length ? `<div class="list">${list.map(({h, f}) => homeRow(h, f)).join("")}</div>` : `<div class="empty">${S.homes.length ? "Nothing here yet." : "No homes yet. Check a listing and it lands here with its fit score."}<button class="btn primary" data-go="check">Check a listing</button></div>`}
+    <p class="hint">Fit scores weigh price, space, freehold, condition, both journeys to work, schools, area and garden by what you and your wife said matters most (Family › What matters).</p>
+  </section>`;
+}
+
+function vHome1(h) {
+  const x = h.x || {}, f = fitOf(h), r = h.r || {};
+  const a = L.afford(S.state.money, L.num(x.price) || 0);
+  const rb = L.readyBy(a.cash, L.num(S.state.money.saved) || 0, L.num(S.state.money.monthly) || 0, L.num(S.state.money.lisaMonthly) || 0);
+  const ev = x.evidence || {};
+  const fact = (k, label, val) => val == null || val === "" ? "" : `<dt>${label}</dt><dd>${esc(val)}${ev[k] ? `<q>${esc(ev[k])}</q>` : ""}</dd>`;
+  const mat = x.material || {};
+  const missing = L.MATERIAL.filter(([, k]) => mat[k] === false || mat[k] == null);
+  const stars = (k, label) => `<span>${label}</span><span class="stars">${[1, 2, 3, 4, 5].map(n => `<button data-rate="${k}" data-v="${n}" aria-pressed="${r[k] === n}" aria-label="${label}: ${n} of 5">${n}</button>`).join("")}</span>`;
+  const ck = h.check || {};
+  return `<section class="sec">
+    <div class="row"><button class="iconbtn" data-act="back" aria-label="Back to homes"><svg class="ic"><use href="#i-back"/></svg></button><h2 class="grow" style="font:600 19px/1.25 var(--f-display)">${esc(x.title || "A home")}</h2></div>
+    <div class="card">
+      <div class="row"><span class="score ${scoreClass(f.score)}">${f.score}<small>fit</small></span><div class="grow"><div class="big num" style="font-size:28px">${x.price ? L.money(x.price) : "Price not stated"}</div><div class="small muted">${esc(x.priceQualifier || "")} ${x.area ? "· " + esc(x.area) : ""}</div></div></div>
+      ${f.breakers.map(b => `<div class="notice bad">${esc(b)}</div>`).join("")}
+      ${x.summary ? `<p>${esc(x.summary)}</p>` : ""}
+      <div class="parts">${f.parts.map(p => `<div class="part"><span>${esc(p.label)}</span><div class="bar ${p.s >= .7 ? "ok" : ""}"><i style="width:${Math.round(p.s * 100)}%"></i></div><span class="w num">${Math.round(p.w * 100)}%</span></div>`).join("")}</div>
+      <p class="hint">Bars: how well it does. Right: how much that matters to you both.</p>
+    </div>
+    ${(h.flags || []).length ? `<div class="card"><h3>What to watch</h3>${h.flags.map(fl => `<div class="flag ${esc(fl.level)}"><i></i><span>${esc(fl.text)}${fl.why ? `<small>${esc(fl.why)}</small>` : ""}</span></div>`).join("")}</div>` : ""}
+    <div class="card"><h3>The facts in the listing</h3>
+      <dl class="facts">${fact("price", "Price", x.price ? L.money(x.price) : null)}${fact("beds", "Bedrooms", x.beds)}${fact("toilets", "Toilets", x.toilets != null ? x.toilets : x.baths)}${fact("type", "Type", x.type)}${fact("tenure", "Tenure", x.tenure)}${fact("leaseYears", "Lease left", x.leaseYears ? x.leaseYears + " years" : null)}${fact("groundRent", "Ground rent", x.groundRent)}${fact("chiefRent", "Chief rent", x.chiefRent)}${fact("estateCharge", "Estate charge", x.estateCharge)}${fact("councilTaxBand", "Council tax", x.councilTaxBand)}${fact("epc", "EPC", x.epc)}${fact("floorAreaSqm", "Floor area", x.floorAreaSqm ? x.floorAreaSqm + " m²" : null)}${fact("built", "Built", x.built)}${fact("sale", "Sale type", x.sale)}${fact("chain", "Chain", x.chain)}${fact("address", "Address", x.address)}</dl>
+      ${(x.features || []).length ? `<div class="chips">${x.features.slice(0, 12).map(t => `<span class="tag plain">${esc(t)}</span>`).join("")}</div>` : ""}
+      ${missing.length ? `<p class="small"><b>Not in the listing</b> (agents should give these): ${esc(missing.map(m => m[2]).join(", "))}.</p>` : ""}
+      ${/^https:\/\//.test(h.url || "") ? `<button class="btn small" data-act="openurl"><svg class="ic"><use href="#i-link"/></svg>Open the listing</button>` : ""}
+    </div>
+    ${(x.photoNotes || []).length ? `<div class="card"><h3>In the photos: ask your surveyor</h3><ul class="small" style="margin:0;padding-left:18px">${x.photoNotes.map(p => `<li>${esc(p)}</li>`).join("")}</ul><p class="hint">Pointers only. A photo can't show what a Level 3 survey will.</p></div>` : ""}
+    ${(x.questions || []).length ? `<div class="card"><div class="row between"><h3>Ask the agent</h3><button class="btn small" data-act="copyq"><svg class="ic"><use href="#i-copy"/></svg>Copy</button></div><ol class="qs">${x.questions.map(q => `<li>${esc(q)}</li>`).join("")}</ol></div>` : ""}
+    <div class="card"><h3>Your view</h3>
+      <div class="rate">${stars("commuteA", esc(S.state.family.names.a) + "'s journey")}${stars("commuteB", esc(S.state.family.names.b) + "'s journey")}${stars("schools", "Schools")}${stars("area", "Area")}${stars("garden", "Garden, parking")}${stars("condition", "Condition (after viewing)")}</div>
+      <div class="grid2">
+        <label class="f">Where it's up to<select id="hStatus">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${(h.status || "idea") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        <label class="f">Viewing day<input type="date" id="hViewing" value="${esc(h.viewing || "")}"></label>
+      </div>
+      <label class="f">Notes<textarea id="hNotes" placeholder="What you liked, what worried you">${esc(h.notes || "")}</textarea></label>
+    </div>
+    <div class="card"><h3>Viewing checklist</h3>${CHECKLIST.map((c, i) => `<label class="check"><input type="checkbox" data-ck="${i}" ${ck[i] ? "checked" : ""}>${esc(c)}</label>`).join("")}</div>
+    <div class="card"><h3>Can you afford it?</h3>
+      <div class="kpis"><div class="kpi"><b class="num">${L.money(a.deposit)}</b><span>${S.state.money.depositPct}% deposit</span></div><div class="kpi"><b class="num">${L.money(a.cash)}</b><span>Cash needed in all</span></div>
+      <div class="kpi"><b class="num">${L.money(a.monthly)}</b><span>A month at ${esc(S.state.money.rate)}%</span></div><div class="kpi"><b class="num">${L.money(a.sdlt)}</b><span>Stamp duty</span></div></div>
+      <p class="small">${a.income ? `The loan is ${a.multiple.toFixed(1)}× your income; lenders often go to 4.5×, some to 5.5×.` : `Needs about ${L.money(a.need45)} a year of income at 4.5×, or ${L.money(a.need55)} at 5.5×.`} ${rb ? (rb.months ? "Ready by " + esc(L.monthName(rb.ym)) + " at your current saving." : "You have the cash for this one.") : ""}${a.lisaOk ? "" : " Over the £450,000 LISA limit."}</p>
+    </div>
+    <div class="row"><button class="btn danger" data-act="delhome">Delete this home</button></div>
+  </section>`;
+}
+
+function vCheck() {
+  const d = checkDraft;
+  return `<section class="sec">
+    <div class="sec-h"><h2>Check a listing</h2></div>
+    <div class="card">
+      <p class="small">Share screenshots of the listing to Forever Home (from the Rightmove, Zoopla or OnTheMarket app), or paste the description here. Claude reads it, scores it against your brief and lists what to ask the agent.</p>
+      <label class="f">Listing description<textarea id="ckText" placeholder="Paste the price, the key features and the full description">${esc(d.text)}</textarea></label>
+      <div class="row"><label class="btn"><svg class="ic"><use href="#i-image"/></svg>Add screenshots<input type="file" id="ckFiles" accept="image/*" multiple hidden></label>${d.images.length ? `<button class="btn quiet" data-act="clearimg">Remove ${d.images.length} picture${d.images.length === 1 ? "" : "s"}</button>` : ""}</div>
+      ${d.images.length ? `<div class="thumbs">${d.images.map(im => `<img alt="" src="${im.url}">`).join("")}</div>` : ""}
+      <div class="notice warn" id="ckLink" ${L.onlyLink(d.text) ? "" : "hidden"}>That's just a link. Rightmove's and Zoopla's rules don't allow apps to read their pages, so Forever Home doesn't. Open it, then share screenshots or copy the description here. <button class="link" data-act="openlink">Open the listing ›</button></div>
+      <button class="btn primary" data-act="runcheck" ${checkBusy || ((!d.text.trim() || L.onlyLink(d.text)) && !d.images.length) ? "disabled" : ""}>${checkBusy ? `<span class="spin"></span>Claude is reading it…` : `<svg class="ic"><use href="#i-spark"/></svg>Check it`}</button>
+      <p class="hint">Claude uses only what's in the listing. Anything it can't find stays blank and becomes a question for the agent. Uses your Claude plan.</p>
+    </div>
+  </section>`;
+}
+
+function vMoney() {
+  const m = S.state.money, b = S.state.brief;
+  const price = L.num(m.price) || L.num(b.maxPrice) || 0;
+  const a = L.afford(m, price);
+  const rb = L.readyBy(a.cash, L.num(m.saved) || 0, L.num(m.monthly) || 0, L.num(m.lisaMonthly) || 0);
+  const inp = (id, label, val, step = "1") => `<label class="f">${label}<input type="number" inputmode="decimal" step="${step}" id="${id}" value="${esc(val == null ? "" : val)}"></label>`;
+  return `<section class="sec">
+    <div class="sec-h"><h2>Money</h2></div>
+    <div class="card">
+      <div class="row between"><h3>For a home at</h3><span class="tag ${a.lisaOk ? "ok" : "bad"}">${a.lisaOk ? "LISA can be used" : "Over the LISA limit"}</span></div>
+      <input type="number" id="mPrice" inputmode="numeric" step="5000" value="${esc(price)}" aria-label="Home price">
+      <div class="kpis">
+        <div class="kpi"><b class="num">${L.money(a.cash)}</b><span>Cash needed: deposit ${L.money(a.deposit)}, costs ${L.money(a.costs)}${a.sdlt ? ", stamp duty " + L.money(a.sdlt) : ""}</span></div>
+        <div class="kpi"><b class="num">${rb ? (rb.months ? esc(L.monthName(rb.ym)) : "Now") : "—"}</b><span>Ready by, at your saving${rb && rb.months ? " (" + rb.months + " months)" : ""}</span></div>
+        <div class="kpi"><b class="num">${L.money(a.loan)}</b><span>Mortgage</span></div>
+        <div class="kpi"><b class="num">${L.money(a.monthly)}</b><span>A month at ${esc(m.rate)}% over ${esc(m.term)} years (${L.money(a.stress)} at ${(L.num(m.rate) || 5) + 2}%)</span></div>
+      </div>
+      <p class="small">${a.income ? `The mortgage is <b>${a.multiple.toFixed(1)}×</b> your income of ${L.money(a.income)}. Lenders typically offer 4.5–5.5×, after taking off car finance (${L.money(L.num(m.car))} a month) and other commitments. A broker's agreement in principle gives the real figure.` : `A lender would want about <b>${L.money(a.need45)}</b> a year of income at 4.5×, or ${L.money(a.need55)} at 5.5×. Add your income below to compare.`}</p>
+      <p class="hint">Stamp duty: first-time buyers pay none up to £300,000 and 5% on £300,001–£500,000 (GOV.UK). LISA: homes up to £450,000. Not financial advice.</p>
+    </div>
+    <div class="card"><h3>Your numbers</h3>
+      <div class="grid2">${inp("mSaved", "Saved so far (£)", m.saved)}${inp("mMonthly", "Other saving each month (£)", m.monthly)}${inp("mLisa", "LISA each month (£, gets 25%)", m.lisaMonthly)}${inp("mDep", "Deposit (%)", m.depositPct, "0.5")}${inp("mInc1", "Your yearly pay before tax (£)", m.income1)}${inp("mInc2", "Wife's yearly pay before tax (£)", m.income2)}${inp("mRate", "Mortgage rate (%)", m.rate, "0.05")}${inp("mTerm", "Term (years)", m.term)}${inp("mCar", "Car finance a month (£)", m.car, "0.01")}${inp("mOther", "Other loans a month (£)", m.other)}</div>
+      <label class="toggle">Count both incomes (joint mortgage)<input type="checkbox" id="mJoint" ${m.joint ? "checked" : ""}></label>
+    </div>
+    <div class="card"><h3>Buying costs</h3>
+      <div class="grid3">${inp("cLegal", "Legal and searches", m.costs.legal)}${inp("cSurvey", "Level 3 survey", m.costs.survey)}${inp("cMoving", "Moving", m.costs.moving)}</div>
+      <p class="hint">Starting estimates: Level 3 surveys run about £750–£1,000 for a £100k–£250k home. Replace them with real quotes. LISA money can't pay these.</p>
+    </div>
+  </section>`;
+}
+
+function vJourney() {
+  const j = S.state.journey;
+  const nowIdx = STEPS.findIndex(s => !(j[s.id] || {}).done);
+  return `<section class="sec">
+    <div class="sec-h"><h2>Buying journey</h2></div>
+    <div class="notice bad row" style="align-items:flex-start;flex-wrap:nowrap"><svg class="ic"><use href="#i-shield"/></svg><span><b>Before sending any money:</b> phone your solicitor on a number you already have to confirm the bank details. Fraudsters fake solicitors' emails.</span></div>
+    <div class="steps">${STEPS.map((s, i) => { const st = j[s.id] || {}; return `<div class="step ${st.done ? "done" : i === nowIdx ? "now" : ""}">
+      <span class="n">${st.done ? "✓" : i + 1}</span>
+      <div><div class="row between"><h3>${esc(s.t)}</h3><button class="btn small ${st.done ? "quiet" : ""}" data-step="${s.id}">${st.done ? "Undo" : "Done"}</button></div>
+      <p class="small muted">${esc(s.d)}</p><p class="small"><b>Money:</b> ${esc(s.money)}</p>
+      <details><summary>${st.date || st.note ? "Date and notes ✓" : "Add date or notes"}</summary><div class="grid2" style="margin-top:6px"><label class="f">Date<input type="date" data-sdate="${s.id}" value="${esc(st.date || "")}"></label></div><label class="f" style="margin-top:6px">Notes<textarea data-snote="${s.id}" style="min-height:70px">${esc(st.note || "")}</textarea></label></details></div>
+    </div>`; }).join("")}</div>
+    <p class="hint">From the GOV.UK "Buying a home" guide and your 2 December research. Typical North West purchase: about 5 months from offer to keys.</p>
+  </section>`;
+}
+
+let famWho = "a";
+function vFamily() {
+  const st = S.state, b = st.brief, fam = st.family;
+  const y0 = new Date().getFullYear();
+  const plan = L.plan(fam, y0 + 1, 20);
+  const peak = Math.max(...plan.map(p => p.roomsIfLeft)), peakAll = Math.max(...plan.map(p => p.rooms));
+  const kids = fam.kids.filter(k => k && k.y);
+  const ans = st.answers[famWho] || {}, pairs = L.pairs(), next = pairs.find(([p, q]) => !ans[p + "|" + q]);
+  const done = pairs.filter(([p, q]) => ans[p + "|" + q]).length;
+  const wa = L.weights(st.answers.a), wb = L.weights(st.answers.b);
+  const label = id => (L.CRITERIA.find(c => c[0] === id) || [, id])[1].replace("Your journey", fam.names.a + "'s journey").replace("Wife's journey", fam.names.b + "'s journey");
+  const short = homesShort(peak);
+  return `<section class="sec">
+    <div class="sec-h"><h2>Your brief</h2></div>
+    <div class="card">
+      <div class="grid3"><label class="f">Bedrooms at least<input type="number" id="bMin" value="${esc(b.bedsMin)}" min="1" max="9"></label><label class="f">Ideally<input type="number" id="bTarget" value="${esc(b.bedsTarget)}" min="1" max="9"></label><label class="f">Toilets<input type="number" id="bWc" value="${esc(b.toilets)}" min="1" max="5"></label></div>
+      <label class="f">Top price (£)<input type="number" id="bMax" step="5000" value="${esc(b.maxPrice)}"></label>
+      <label class="toggle">Freehold only<input type="checkbox" id="bFree" ${b.freeholdOnly ? "checked" : ""}></label>
+      <div><b class="small">Must have</b><div class="chips" style="margin-top:6px">${MUSTS.map(t => `<button class="chip" data-must="${esc(t)}" aria-pressed="${b.must.includes(t)}">${esc(t)}</button>`).join("")}</div></div>
+      <div><b class="small">Deal-breakers</b><div class="chips" style="margin-top:6px">${NEVERS.map(t => `<button class="chip" data-never="${esc(t)}" aria-pressed="${b.never.includes(t)}">${esc(t)}</button>`).join("")}</div></div>
+    </div>
+    <div class="card"><h3>Areas</h3>
+      <p class="small muted">Tap the councils you're considering. Average sold prices (ONS, September 2026); share of houses sold leasehold in 2025 (Land Registry, via homecost.uk) where known.</p>
+      <div class="scroll"><table class="tight"><thead><tr><th></th><th>Council</th><th class="r">Semi</th><th class="r">Det.</th><th class="r">Lease&shy;hold</th></tr></thead><tbody>
+      ${AREAS.map(([n, c, s, d, lh]) => `<tr><td><input type="checkbox" data-area="${esc(n)}" ${b.areas.includes(n) ? "checked" : ""} aria-label="${esc(n)}" style="width:20px;height:20px;accent-color:var(--accent)"></td><td>${esc(n)}<br><span class="muted" style="font-size:11.5px">${c === "GM" ? "Greater Manchester" : "Lancashire"}</span></td><td class="r num">${L.moneyK(s)}</td><td class="r num">${L.moneyK(d)}</td><td class="r num">${lh ? lh + "%" : "—"}</td></tr>`).join("")}
+      </tbody></table></div>
+      <p class="hint">Typical 4-bed asking prices: Hyndburn £299,975, Wigan £335,000, Rochdale £362,500, Bolton £395,000, Pendle £399,950 (home.co.uk, June–Sept 2026).</p>
+    </div>
+  </section>
+  <section class="sec">
+    <div class="sec-h"><h2>Room planner: the next 20 years</h2></div>
+    <div class="card">
+      <div class="grid2"><label class="f">Your name<input type="text" id="nA" value="${esc(fam.names.a)}"></label><label class="f">Wife's name<input type="text" id="nB" value="${esc(fam.names.b)}"></label></div>
+      ${fam.kids.map((k, i) => `<div class="grid3" style="align-items:end">
+        <label class="f">Child ${i + 1}<input type="text" data-kname="${i}" value="${esc(k.name || "")}" placeholder="Name"></label>
+        <label class="f">Born (month)<input type="month" data-kborn="${i}" value="${k.y ? esc(k.y + "-" + String(k.m || 1).padStart(2, "0")) : ""}"></label>
+        <label class="f">Girl or boy<select data-ksex="${i}"><option value="f" ${k.sex === "f" ? "selected" : ""}>Girl</option><option value="m" ${k.sex === "m" ? "selected" : ""}>Boy</option></select></label>
+      </div>`).join("")}
+      <div class="row"><button class="btn small" data-act="addkid"><svg class="ic"><use href="#i-plus"/></svg>Add a child</button>${fam.kids.length ? `<button class="btn small quiet" data-act="delkid">Remove the last</button>` : ""}</div>
+      <p class="hint">For a child not born yet, put the month you hope for.</p>
+      <label class="toggle">A room for a family member<input type="checkbox" id="fRel" ${fam.relative ? "checked" : ""}></label>
+      <label class="toggle">A study<input type="checkbox" id="fStudy" ${fam.study ? "checked" : ""}></label>
+      ${kids.length ? `<div class="kpis"><div class="kpi"><b>${peak}</b><span>Rooms needed at the busiest time, children under 21</span></div><div class="kpi"><b>${peakAll}</b><span>If grown-up children (21+) still live at home</span></div></div>
+      <div class="scroll"><table><thead><tr><th>Sept</th>${kids.map(k => `<th>${esc(k.name || "Child")}</th>`).join("")}<th class="r">Rooms</th></tr></thead><tbody>
+      ${plan.map(p => `<tr class="${p.roomsIfLeft === peak ? "peak" : ""}"><td class="num">${p.year}</td>${p.stages.map(s => `<td class="small">${esc(s)}</td>`).join("")}<td class="r num"><b>${p.roomsIfLeft}</b>${p.rooms > p.roomsIfLeft ? ` <span class="muted">(${p.rooms})</span>` : ""}</td></tr>`).join("")}
+      </tbody></table></div>
+      <p class="hint">Rooms = the fewest bedrooms the government's bedroom standard allows (same-sex children 10–20 share, any two under 10 share, anyone 21+ has their own), so treat it as a minimum. In brackets: if children aged 21+ still live with you${fam.relative ? ", including the family member" : ""}${fam.study ? ", plus the study" : ""}. School stages are for England (September starts). </p>
+      ${short.length ? `<div class="notice warn">${short.length} saved home${short.length === 1 ? " has" : "s have"} fewer than ${peak} rooms: ${esc(short.map(h => h.x.title).slice(0, 3).join("; "))}. Check for a loft or room to extend.</div>` : ""}` : `<div class="empty">Add the children to see the rooms you'll need each year.</div>`}
+    </div>
+  </section>
+  <section class="sec">
+    <div class="sec-h"><h2>What matters</h2></div>
+    <div class="card">
+      <div class="chips"><button class="chip" data-who="a" aria-pressed="${famWho === "a"}">${esc(fam.names.a)}</button><button class="chip" data-who="b" aria-pressed="${famWho === "b"}">${esc(fam.names.b)}</button></div>
+      ${next ? `<p class="small muted">${esc(fam.names[famWho])}, which matters more to you? (${done} of ${pairs.length})</p>
+      <div class="pair"><div class="pick">${esc(label(next[0]))}</div><div class="pick">${esc(label(next[1]))}</div></div>
+      <div class="scale">${[[5, "Left, much more"], [3, "Left, a bit"], [1, "The same"], [1 / 3, "Right, a bit"], [1 / 5, "Right, much more"]].map(([v, l]) => `<button data-ans="${next[0]}|${next[1]}" data-v="${v}">${l}</button>`).join("")}</div>` : `<div class="notice good">${esc(fam.names[famWho])} has answered all ${pairs.length}. <button class="link" data-act="redo">Start again</button></div>`}
+      <div class="wbars">${L.CRITERIA.map(([id]) => `<div class="wbar"><span>${esc(label(id))}</span><span class="two"><span class="bar"><i style="width:${Math.round(wa[id] * 300)}%;max-width:100%"></i></span><span class="bar b"><i style="width:${Math.round(wb[id] * 300)}%;max-width:100%"></i></span></span></div>`).join("")}</div>
+      <p class="hint">Blue: ${esc(fam.names.a)}. Gold: ${esc(fam.names.b)}. ${disagree(wa, wb, label)} Fit scores use the average of you both.</p>
+    </div>
+  </section>`;
+}
+function homesShort(peak) { return S.homes.filter(h => h.status !== "no" && h.x && L.num(h.x.beds) != null && L.num(h.x.beds) + (S.state.family.study ? 1 : 0) < peak); }
+function disagree(wa, wb, label) {
+  const d = L.CRITERIA.map(([id]) => [id, wa[id] - wb[id]]).filter(([, v]) => Math.abs(v) > 0.05).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+  if (!d.length) return "You broadly agree.";
+  return "Biggest difference: " + label(d[0][0]) + " matters more to " + (d[0][1] > 0 ? S.state.family.names.a : S.state.family.names.b) + ".";
+}
+
+function vTasks() {
+  const open = S.tasks.filter(t => !t.done).sort((a, b) => (a.due || "9").localeCompare(b.due || "9")), done = S.tasks.filter(t => t.done);
+  const allowed = bridge("notificationsAllowed");
+  return `<section class="sec">
+    <div class="sec-h"><h2>Jobs to do</h2></div>
+    ${HAS_APP && allowed === false ? `<div class="notice warn row between"><span>Notifications are off, so reminders can't reach you.</span><button class="btn small" data-act="notify">Turn on</button></div>` : ""}
+    ${open.length ? `<div class="list">${open.map(taskRow).join("")}</div>` : `<div class="empty">No jobs. <button class="btn small" data-act="suggest">Add suggested jobs</button></div>`}
+    <div class="card"><h3>Add a job</h3>
+      <label class="f">What<input type="text" id="tTitle" placeholder="e.g. Ask the broker about my security job"></label>
+      <div class="grid2"><label class="f">Due<input type="date" id="tDue" value="${L.today()}"></label><label class="f">Repeats<select id="tEvery"><option value="">No</option><option value="w">Weekly</option><option value="m">Monthly</option><option value="q">Every 3 months</option></select></label></div>
+      <button class="btn primary" data-act="addtask"><svg class="ic"><use href="#i-plus"/></svg>Add</button>
+    </div>
+    <div class="card"><h3>Reminders</h3>
+      <p class="small">${HAS_APP ? "Each evening the phone lists every job that's due or overdue, and keeps doing so until you tick it off. Viewing days are reminded two days ahead." : "Open Forever Home on your phone for reminders that repeat until a job is done."}</p>
+      <label class="f">Reminder time<input type="time" id="tTime" value="${esc(S.state.settings.remindTime || "19:00")}"></label>
+      ${HAS_APP ? `<button class="btn quiet" data-act="testrem">Send a test reminder</button>` : ""}
+    </div>
+    ${done.length ? `<details class="card"><summary><b>Done (${done.length})</b></summary><div class="list" style="margin-top:8px">${done.slice(-20).reverse().map(t => `<div class="row between small"><span>✓ ${esc(t.title)}</span><button class="link" data-undo="${esc(t.id)}">Undo</button></div>`).join("")}</div></details>` : ""}
+  </section>`;
+}
+
+function vSettings() {
+  const u = upd || {};
+  const log = bridge("log") || "";
+  return `<section class="sec">
+    <div class="sec-h"><h2>Settings</h2></div>
+    ${HAS_APP ? `<div class="card"><h3>App updates</h3>
+      <p class="small">The screens update by themselves whenever they're republished. The app itself checks GitHub twice a day and installs new versions${u.quiet ? " on its own once it has updated itself once (Android may ask you to tap Install the first time)" : " with one tap"}. It never installs while you're using it.</p>
+      <dl class="facts"><dt>App</dt><dd class="num">${esc(bridge("version") || "")}</dd><dt>Screens</dt><dd class="num">${esc(L.PAGE_VERSION)}</dd><dt>Status</dt><dd>${esc(u.status || "Not checked yet")}</dd>${u.checked ? `<dt>Checked</dt><dd>${esc(new Date(u.checked).toLocaleString("en-GB", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}))}</dd>` : ""}</dl>
+      ${u.ready ? `<button class="btn primary" data-act="install">Install version ${esc(u.readyName)} now</button><p class="hint">The app closes for a few seconds while it updates.</p>` : ""}
+      ${u.allowed === false ? `<div class="notice warn">Allow Forever Home to install its updates: tap below, then turn on "Allow from this source".</div><button class="btn" data-act="allowinstall">Allow updates</button>` : ""}
+      <button class="btn quiet" data-act="checkupd">Check for an update now</button>
+    </div>
+    <div class="card"><h3>Connection</h3>
+      <p class="small">${S.mode === "phone" ? "You're on the offline copy. Changes wait on the phone and go to Claude when you reconnect." : "Connected: records are kept in Claude, so any Claude chat can read them."}</p>
+      <button class="btn quiet" data-act="${S.mode === "phone" ? "gocloud" : "golocal"}">${S.mode === "phone" ? "Connect to Claude" : "Use the offline copy"}</button>
+      <label class="toggle">Show Claude's top bar<input type="checkbox" id="sBar" ${bridge("claudeBarShown") ? "checked" : ""}></label>
+    </div>` : `<div class="card"><h3>About</h3><p class="small">Screens version ${esc(L.PAGE_VERSION)}. Install the Forever Home Android app for reminders, sharing listings in and automatic updates.</p></div>`}
+    <div class="card"><h3>Your records</h3>
+      <p class="small">${S.homes.length} homes, ${S.tasks.length} jobs. ${S.mode === "cloud" ? "Kept in this page's storage in Claude." : ""}</p>
+      <div class="row"><button class="btn quiet" data-act="export"><svg class="ic"><use href="#i-copy"/></svg>Copy a backup</button>${HAS_APP ? `<button class="btn quiet" data-act="savefile">Save a backup file</button>` : ""}</div>
+    </div>
+    ${HAS_APP ? `<details class="card"><summary><b>Background log</b></summary><pre class="small" style="white-space:pre-wrap;margin:8px 0 0">${esc(log.slice(0, 4000) || "Nothing yet")}</pre></details>` : ""}
+    <p class="hint">Forever Home doesn't read Rightmove, Zoopla or OnTheMarket pages: their terms forbid it. Listings come in when you share or paste them. Not financial or legal advice; check big decisions with a broker and a solicitor.</p>
+  </section>`;
+}
+
+/* =============================================================== actions */
+function bind(m) {
+  $$("[data-go]", m).forEach(b => b.onclick = () => go(b.dataset.go));
+  $$("[data-open]", m).forEach(b => b.onclick = () => { openId = b.dataset.open; if (view !== "homes") go("homes"); else render(); window.scrollTo(0, 0); });
+  $$("[data-tick]", m).forEach(b => b.onclick = () => tick(b.dataset.tick));
+  $$("[data-undo]", m).forEach(b => b.onclick = () => { const t = S.tasks.find(x => x.id === b.dataset.undo); if (t) { t.done = false; delete t.doneAt; saveTasks(); render(); } });
+  $$("[data-filter]", m).forEach(b => b.onclick = () => { homesFilter = b.dataset.filter; render(); });
+  $$("[data-act]", m).forEach(b => b.onclick = e => act(b.dataset.act, e));
+  const h = openId && S.homes.find(x => x.id === openId);
+  if (h) {
+    $$("[data-rate]", m).forEach(b => b.onclick = () => { h.r = h.r || {}; const k = b.dataset.rate, v = Number(b.dataset.v); h.r[k] = h.r[k] === v ? 0 : v; saveHome(h); render(); });
+    $$("[data-ck]", m).forEach(c => c.onchange = () => { h.check = h.check || {}; h.check[c.dataset.ck] = c.checked; saveHome(h); });
+    const on = (id, fn) => { const el = $("#" + id, m); if (el) el.onchange = fn; };
+    on("hStatus", e => { h.status = e.target.value; saveHome(h); render(); });
+    on("hViewing", e => { h.viewing = e.target.value; saveHome(h); });
+    on("hNotes", e => { h.notes = e.target.value; saveHome(h); });
+  }
+  if (view === "check") {
+    const t = $("#ckText", m);
+    t.oninput = () => {
+      checkDraft.text = t.value;
+      const link = L.onlyLink(checkDraft.text), run = $("[data-act=runcheck]", m);
+      $("#ckLink", m).hidden = !link;
+      if (run) run.disabled = checkBusy || ((!checkDraft.text.trim() || link) && !checkDraft.images.length);
+    };
+    $("#ckFiles", m).onchange = e => { addImages([...e.target.files]); };
+  }
+  if (view === "money") {
+    const mm = S.state.money, n = id => L.num($("#" + id, m).value);
+    const map = {mSaved: "saved", mMonthly: "monthly", mLisa: "lisaMonthly", mDep: "depositPct", mInc1: "income1", mInc2: "income2", mRate: "rate", mTerm: "term", mCar: "car", mOther: "other"};
+    for (const [id, k] of Object.entries(map)) $("#" + id, m).onchange = () => { mm[k] = n(id) == null ? (k === "depositPct" ? 5 : 0) : n(id); saveState(); render(); };
+    $("#mPrice", m).onchange = () => { mm.price = n("mPrice"); saveState(); render(); };
+    $("#mJoint", m).onchange = e => { mm.joint = e.target.checked; saveState(); render(); };
+    for (const [id, k] of [["cLegal", "legal"], ["cSurvey", "survey"], ["cMoving", "moving"]]) $("#" + id, m).onchange = () => { mm.costs[k] = n(id) || 0; saveState(); render(); };
+  }
+  if (view === "journey") {
+    $$("[data-step]", m).forEach(b => b.onclick = () => { const j = S.state.journey, id = b.dataset.step; j[id] = j[id] || {}; j[id].done = !j[id].done; if (j[id].done && !j[id].date) j[id].date = L.today(); saveState(true); render(); });
+    $$("[data-sdate]", m).forEach(i => i.onchange = () => { const j = S.state.journey, id = i.dataset.sdate; j[id] = j[id] || {}; j[id].date = i.value; saveState(); });
+    $$("[data-snote]", m).forEach(i => i.onchange = () => { const j = S.state.journey, id = i.dataset.snote; j[id] = j[id] || {}; j[id].note = i.value; saveState(); });
+  }
+  if (view === "family") {
+    const b = S.state.brief, fam = S.state.family, val = id => $("#" + id, m);
+    const num = (id, k, min, max) => val(id).onchange = () => { const v = Math.round(L.num(val(id).value) || 0); b[k] = Math.max(min, Math.min(max, v || min)); saveState(); render(); };
+    num("bMin", "bedsMin", 1, 9); num("bTarget", "bedsTarget", 1, 9); num("bWc", "toilets", 1, 5);
+    val("bMax").onchange = () => { b.maxPrice = L.num(val("bMax").value) || 0; saveState(); render(); };
+    val("bFree").onchange = e => { b.freeholdOnly = e.target.checked; if (b.freeholdOnly && !b.never.includes("Leasehold")) b.never.push("Leasehold"); saveState(); render(); };
+    $$("[data-must]", m).forEach(c => c.onclick = () => { const t = c.dataset.must; b.must = b.must.includes(t) ? b.must.filter(x => x !== t) : b.must.concat(t); saveState(); render(); });
+    $$("[data-never]", m).forEach(c => c.onclick = () => { const t = c.dataset.never; b.never = b.never.includes(t) ? b.never.filter(x => x !== t) : b.never.concat(t); saveState(); render(); });
+    $$("[data-area]", m).forEach(c => c.onchange = () => { const t = c.dataset.area; b.areas = c.checked ? [...new Set(b.areas.concat(t))] : b.areas.filter(x => x !== t); saveState(); render(); });
+    val("nA").onchange = () => { fam.names.a = val("nA").value.trim() || "Me"; saveState(); render(); };
+    val("nB").onchange = () => { fam.names.b = val("nB").value.trim() || "My wife"; saveState(); render(); };
+    $$("[data-kname]", m).forEach(i => i.onchange = () => { fam.kids[i.dataset.kname].name = i.value.trim(); saveState(); render(); });
+    $$("[data-kborn]", m).forEach(i => i.onchange = () => { const k = fam.kids[i.dataset.kborn], [y, mo] = (i.value || "").split("-").map(Number); k.y = y || null; k.m = mo || null; saveState(); render(); });
+    $$("[data-ksex]", m).forEach(i => i.onchange = () => { fam.kids[i.dataset.ksex].sex = i.value; saveState(); render(); });
+    val("fRel").onchange = e => { fam.relative = e.target.checked; saveState(); render(); };
+    val("fStudy").onchange = e => { fam.study = e.target.checked; saveState(); render(); };
+    $$("[data-who]", m).forEach(c => c.onclick = () => { famWho = c.dataset.who; render(); });
+    $$("[data-ans]", m).forEach(c => c.onclick = () => { const a = S.state.answers; a[famWho] = a[famWho] || {}; a[famWho][c.dataset.ans] = Number(c.dataset.v); saveState(); render(); });
+  }
+  if (view === "tasks") {
+    $("#tTime", m).onchange = e => { S.state.settings.remindTime = e.target.value || "19:00"; saveState(true); syncReminders(); toast("Reminders at " + S.state.settings.remindTime); };
+  }
+  if (view === "settings") {
+    const sb = $("#sBar", m); if (sb) sb.onchange = e => bridge("showClaudeBar", e.target.checked);
+  }
+}
+
+function tick(id) {
+  const t = S.tasks.find(x => x.id === id);
+  if (!t) return;
+  const nx = L.nextDue(t.due || L.today(), t.every);
+  if (nx) { t.due = nx; toast("Done. Next one: " + new Date(nx + "T12:00").toLocaleDateString("en-GB", {day: "numeric", month: "short"})); }
+  else { t.done = true; t.doneAt = Date.now(); toast("Ticked off", {label: "Undo", run: () => { t.done = false; delete t.doneAt; saveTasks(); render(); }}); }
+  saveTasks(); render();
+}
+
+async function act(a) {
+  const h = openId && S.homes.find(x => x.id === openId);
+  if (a === "back") { openId = null; render(); }
+  else if (a === "suggest") {
+    const have = new Set(S.tasks.map(t => t.title));
+    for (const s of SUGGESTED) if (!have.has(s.title)) { const d = new Date(); d.setDate(d.getDate() + s.days); S.tasks.push({id: uid(), title: s.title, due: L.iso(d), every: s.every}); }
+    saveTasks(); render(); toast("Suggested jobs added. Edit or tick them off as you go.");
+  }
+  else if (a === "addtask") {
+    const title = $("#tTitle").value.trim();
+    if (!title) { toast("Write what the job is first"); return; }
+    S.tasks.push({id: uid(), title, due: $("#tDue").value || L.today(), every: $("#tEvery").value});
+    saveTasks(); render(); toast("Added");
+  }
+  else if (a === "testrem") toast(bridge("testReminder") || "Reminders need the phone app");
+  else if (a === "notify") bridge("requestNotifications");
+  else if (a === "copyq" && h) copyText((h.x.title ? h.x.title + "\n\n" : "") + h.x.questions.map((q, i) => (i + 1) + ". " + q).join("\n"));
+  else if (a === "openurl" && h) openLink(h.url);
+  else if (a === "openlink") openLink(L.urlIn(checkDraft.text));
+  else if (a === "delhome" && h) { if (await confirmSheet("Delete this home?", "Its check, notes and ratings go too.", "Delete")) { deleteHome(h); openId = null; render(); toast("Deleted"); } }
+  else if (a === "clearimg") { checkDraft.images.forEach(i => URL.revokeObjectURL(i.url)); checkDraft.images = []; render(); }
+  else if (a === "runcheck") runCheck();
+  else if (a === "compare") compareSheet();
+  else if (a === "addkid") { S.state.family.kids.push({name: "", y: null, m: null, sex: S.state.family.kids.length % 2 ? "m" : "f"}); saveState(); render(); }
+  else if (a === "delkid") { S.state.family.kids.pop(); saveState(); render(); }
+  else if (a === "redo") { S.state.answers[famWho] = {}; saveState(); render(); }
+  else if (a === "install") { bridge("updateInstall"); toast("Installing… the app will close and reopen updated"); }
+  else if (a === "checkupd") { bridge("updateCheck"); toast("Checking GitHub for an update…"); }
+  else if (a === "allowinstall") bridge("openInstallSettings");
+  else if (a === "gocloud") bridge("goCloud");
+  else if (a === "golocal") bridge("goLocal");
+  else if (a === "export") copyText(JSON.stringify({state: S.state, tasks: S.tasks, homes: S.homes, exported: new Date().toISOString(), v: L.PAGE_VERSION}, null, 1));
+  else if (a === "savefile") toast(bridge("saveFile", "forever-home-backup-" + L.today() + ".json", "application/json", JSON.stringify({state: S.state, tasks: S.tasks, homes: S.homes, v: L.PAGE_VERSION})) || "Couldn't save");
+}
+
+function sheet(html) { const d = $("#sheet"); $("#sheetIn").innerHTML = html; if (!d.open) { try { d.showModal(); } catch (e) { d.setAttribute("open", ""); } } return d; }
+function closeSheet() { const d = $("#sheet"); try { d.close(); } catch (e) { d.removeAttribute("open"); } }
+function confirmSheet(title, text, yes) {
+  return new Promise(res => {
+    const d = sheet(`<div class="sheet-h"><h2>${esc(title)}</h2></div><p>${esc(text)}</p><div class="row"><button class="btn danger" id="cYes">${esc(yes)}</button><button class="btn" id="cNo">Cancel</button></div>`);
+    $("#cYes").onclick = () => { closeSheet(); res(true); };
+    $("#cNo").onclick = () => { closeSheet(); res(false); };
+    d.onclose = () => res(false);
+  });
+}
+function compareSheet() {
+  const pool = S.homes.filter(h => h.status !== "no").map(h => ({h, f: fitOf(h)})).sort((a, b) => b.f.score - a.f.score);
+  let pick = pool.slice(0, 3).map(p => p.h.id);
+  const draw = () => {
+    const cols = pool.filter(p => pick.includes(p.h.id));
+    const row = (label, fn) => `<tr><th>${label}</th>${cols.map(c => `<td>${fn(c)}</td>`).join("")}</tr>`;
+    sheet(`<div class="sheet-h"><h2>Compare</h2><button class="iconbtn" id="cmpX" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+      <div class="chips">${pool.map(p => `<button class="chip" data-cmp="${esc(p.h.id)}" aria-pressed="${pick.includes(p.h.id)}">${esc((p.h.x.title || "Home").slice(0, 28))}</button>`).join("")}</div>
+      <div class="scroll"><table><tbody>
+      ${row("Fit", c => `<b>${c.f.score}</b>`)}${row("Price", c => L.money(c.h.x.price))}${row("Bedrooms", c => esc(c.h.x.beds ?? "?"))}${row("Toilets", c => esc(c.h.x.toilets ?? c.h.x.baths ?? "?"))}
+      ${row("Tenure", c => tenureTag(c.h.x.tenure))}${row("Type", c => esc(c.h.x.type || "?"))}${row("Built", c => esc(c.h.x.built || "?"))}${row("Council tax", c => esc(c.h.x.councilTaxBand || "?"))}
+      ${row("Red flags", c => (c.h.flags || []).filter(f => f.level === "red").length)}${row("Monthly", c => L.money(L.afford(S.state.money, L.num(c.h.x.price) || 0).monthly))}${row("Area", c => esc(c.h.x.area || "?"))}
+      </tbody></table></div>`);
+    $("#cmpX").onclick = closeSheet;
+    $$("[data-cmp]").forEach(b => b.onclick = () => { const id = b.dataset.cmp; pick = pick.includes(id) ? pick.filter(x => x !== id) : pick.concat(id).slice(-3); draw(); });
+  };
+  draw();
+}
+
+/* =============================================================== Check a listing, with Claude */
+let SAMPLE = null, sampleTried = false;
+async function getSample() {
+  if (SAMPLE || sampleTried) return SAMPLE;
+  sampleTried = true;
+  try { if (window.claude && typeof window.claude.use === "function") SAMPLE = await window.claude.use("sample"); } catch (e) { SAMPLE = null; }
+  return SAMPLE;
+}
+function addImages(files) {
+  for (const f of files.slice(0, 8 - checkDraft.images.length)) if (f && /^image\//.test(f.type)) checkDraft.images.push({blob: f, url: URL.createObjectURL(f)});
+  render();
+}
+function b64Blob(b64, type) {
+  const bin = atob(b64), arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], {type: type || "image/jpeg"});
+}
+function buildPrompt() {
+  const b = S.state.brief, fam = S.state.family;
+  return `You check UK property listings for a family buying their first home in Greater Manchester or Lancashire (North West England).
+Their brief: at least ${b.bedsMin} bedrooms (ideally ${b.bedsTarget}), at least ${b.toilets} toilets, ${b.freeholdOnly ? "FREEHOLD ONLY (leasehold is a deal-breaker)" : "any tenure"}, top price £${b.maxPrice}. Must have: ${b.must.join(", ") || "nothing set"}. Deal-breakers: ${b.never.join(", ") || "none set"}. Family: a couple, ${fam.kids.length || "several"} children${fam.relative ? ", a family member who needs their own room" : ""}${fam.study ? ", and a study" : ""}.
+Read ONLY the listing below (text and any screenshots). Never guess or use outside knowledge about the street or price history: if the listing doesn't say something, use null. In the North West many houses are leasehold, many terraces are pre-1919, and some areas are on old coal workings.
+Flags: red for deal-breakers or serious risks (leasehold when freehold only; tenure not stated; auction or "modern method of auction"; cash buyers only; fewer bedrooms than needed; shared ownership; retirement only); amber for things to check (chief rent or rentcharge; estate or management charge; pre-1919 or "period" house, which needs a Level 3 survey; one toilet; no parking mentioned; "needs modernisation"; coalfield or mining mentioned; flood mentioned; short lease); green for clear positives against the brief.
+Questions: 8 to 12 specific questions for the estate agent, covering every important fact the listing leaves out and every amber or red flag.
+If there are screenshots with photos, add photoNotes: things visible in the photos to ask a surveyor about (e.g. "dark staining on the ceiling in the 3rd photo"), never a verdict on condition. Otherwise photoNotes is [].
+Answer with ONLY this JSON object, no other words:
+{"title": short name such as "4 bed semi, Oak Street, Accrington", "address": string|null, "postcode": string|null, "area": town and council if stated|null,
+"price": number|null, "priceQualifier": string|null, "beds": number|null, "baths": number|null, "toilets": number|null (all WCs incl. en-suite and downstairs WC),
+"type": "detached"|"semi-detached"|"end-terrace"|"terraced"|"bungalow"|"flat"|"other"|null, "tenure": "freehold"|"leasehold"|"share of freehold"|"commonhold"|"unknown",
+"leaseYears": number|null, "groundRent": string|null, "chiefRent": string|null, "estateCharge": string|null, "councilTaxBand": string|null, "epc": string|null,
+"floorAreaSqm": number|null, "built": string|null, "sale": "standard"|"auction"|"modern method of auction"|"cash buyers only"|"shared ownership"|"retirement"|"unknown",
+"chain": "no onward chain"|"chain"|"unknown", "features": [up to 12 short strings],
+"evidence": {for each fact you filled: the listing's own words, at most 12 words, keyed by the fact's name},
+"material": {"price":bool,"tenure":bool,"councilTax":bool,"propertyType":bool,"construction":bool,"rooms":bool,"electricity":bool,"water":bool,"sewerage":bool,"heating":bool,"broadband":bool,"mobile":bool,"parking":bool,"restrictions":bool,"rights":bool,"flood":bool,"planning":bool,"accessibility":bool,"coalfield":bool,"buildingSafety":bool} (true only if the listing states it),
+"flags": [{"level":"red"|"amber"|"green","text": plain words,"why": short reason}], "questions": [strings], "photoNotes": [strings],
+"summary": 2 or 3 plain, honest sentences on how well it fits the brief}`;
+}
+async function runCheck() {
+  const d = checkDraft;
+  if (!d.text.trim() && !d.images.length) return;
+  if (S.mode === "phone") { toast("Checking a listing needs Claude: connect first (Settings › Connect to Claude)"); return; }
+  const sample = await getSample();
+  if (!sample) { toast(S.mode === "browser" ? "Open this page in Claude to check listings" : "Claude isn't available here right now"); return; }
+  let images = [];
+  if (d.images.length) {
+    try { const lim = await sample.limits(); if (lim && lim.images) images = d.images.map(i => i.blob); } catch (e) {}
+    if (!images.length) toast("Claude can't read pictures here; checking the text only");
+  }
+  if (!d.text.trim() && !images.length) return;
+  checkBusy = true; render();
+  try {
+    const input = buildPrompt() + "\n\nLISTING TEXT:\n" + (d.text.trim() || "(none: read the screenshots)");
+    const res = await sample(input, images.length ? {images, modelTier: "default"} : {modelTier: "default"});
+    const x = L.json(res && res.text);
+    if (!x || typeof x !== "object") throw {message: "Claude's answer couldn't be read. Try again."};
+    const flags = Array.isArray(x.flags) ? x.flags.filter(f => f && f.text).map(f => ({level: ["red", "amber", "green"].includes(f.level) ? f.level : "amber", text: String(f.text), why: f.why ? String(f.why) : ""})) : [];
+    delete x.flags;
+    for (const k of ["price", "beds", "baths", "toilets", "leaseYears", "floorAreaSqm"]) x[k] = L.num(x[k]);
+    for (const k of ["features", "questions", "photoNotes"]) x[k] = Array.isArray(x[k]) ? x[k].map(String).slice(0, 15) : [];
+    x.evidence = x.evidence && typeof x.evidence === "object" ? x.evidence : {};
+    x.material = x.material && typeof x.material === "object" ? x.material : {};
+    const url = L.urlIn(d.text);
+    const home = {id: uid(), x, flags, url: url || "", status: "idea", created: Date.now(), source: d.images.length ? "screenshots" : "text", text: d.text.slice(0, 12000)};
+    S.homes.push(home);
+    await saveHome(home).catch(() => {});
+    d.images.forEach(i => URL.revokeObjectURL(i.url));
+    checkDraft = {text: "", images: []};
+    checkBusy = false;
+    openId = home.id; go("homes");
+    toast("Checked and saved: fit " + fitOf(home).score);
+  } catch (e) {
+    checkBusy = false; render();
+    toast(e && e.code === "rate_limited" ? "Claude is busy. Try again in a minute." : e && e.code === "not_granted" ? "Allow this page to ask Claude, then try again" : (e && e.message) || "The check didn't work. Try again.");
+  }
+}
+
+/* =============================================================== the phone */
+function handleNative(ev) {
+  if (!ev || !ev.t) return;
+  if (ev.t === "nav" && ev.view) {
+    const v = {check: "check", homes: "homes", money: "money", journey: "journey", family: "family", tasks: "tasks", settings: "settings", home: "home"}[ev.view];
+    if (v) go(v);
+  } else if (ev.t === "shared" && ev.data) {
+    const d = ev.data, text = [d.subject, d.text].filter(Boolean).join("\n");
+    if (text) checkDraft.text = (checkDraft.text ? checkDraft.text + "\n" : "") + text;
+    for (const im of d.images || []) { try { const blob = b64Blob(im.b64, im.type); checkDraft.images.push({blob, url: URL.createObjectURL(blob)}); } catch (e) {} }
+    go("check");
+    toast(d.images && d.images.length ? d.images.length + " screenshot" + (d.images.length === 1 ? "" : "s") + " ready. Add more or tap Check it." : "Listing ready to check");
+  } else if (ev.t === "update" && ev.s) { upd = ev.s; render(); }
+  else if (ev.t === "back") {
+    if ($("#sheet").open) closeSheet();
+    else if (openId) { openId = null; render(); }
+    else if (view !== "home") go("home");
+    else bridge("finish");
+  } else if (ev.t === "resume" || ev.t === "notify") { try { upd = JSON.parse(bridge("updateState") || "null"); } catch (e) {} render(); }
+}
+
+/* =============================================================== start */
+window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+window.addEventListener("scroll", () => $("#top").classList.toggle("scrolled", window.scrollY > 4), {passive: true});
+$("#checkFab").onclick = () => go("check");
+$("#tasksBtn").onclick = () => go("tasks");
+$("#setBtn").onclick = () => go("settings");
+$("#sheet").addEventListener("click", e => { if (e.target.id === "sheet") closeSheet(); });
+if (HAS_APP) {
+  try { upd = JSON.parse(bridge("updateState") || "null"); } catch (e) { upd = null; }
+  setInterval(() => { const s = bridge("poll"); if (s && s !== "[]") { try { JSON.parse(s).forEach(handleNative); } catch (e) {} } }, 400);
+}
+show(location.hash.slice(1) || "home");
+initStore();
+}
+})();
+</script>
+</body>
+</html>
