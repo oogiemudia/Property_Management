@@ -62,7 +62,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.regex.Pattern;
 
 /**
- * Forever Home, in the DG20 Care house style. Two ways to run, same screens:
+ * Forever Home, in the the family car-care app house style. Two ways to run, same screens:
  *  - Connected: the live Forever Home page on claude.ai, signed in to your Claude account. Records are kept in Claude,
  *    Check a listing runs on your Claude plan (no API key), and page updates arrive the next time the app opens.
  *  - Offline: a copy of the same page kept on the phone, reading the last synced records; changes wait in an outbox.
@@ -74,6 +74,8 @@ public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
     static final String LOCAL = "https://" + HOST + "/index.html";
     static final String CLOUD = "https://claude.ai/artifact/M2Sx1Xe93qwxj7fxejethc";
+    /** The page's id in its claude.ai address, and its slug: the bridge only answers a page whose address has one. */
+    static final String ARTIFACT_ID = CLOUD.substring(CLOUD.lastIndexOf('/') + 1), ARTIFACT_SLUG = "a22a821d-4f75-4dbe-99d5-63707a14b0a7";
     static final String CLAUDE_APP = "com.anthropic.claude";
     static final Pattern CLAUDE_HOSTS = Pattern.compile("(?i)(^|\\.)(claude\\.ai|claude\\.com|anthropic\\.com|claudeusercontent\\.com|claudemcpcontent\\.com)$");
     static final int PICK_FILE = 41, REQ_NOTIFY = 8;
@@ -95,6 +97,23 @@ public class MainActivity extends Activity {
     private String btnAction = "offline";
     private volatile String currentUrl = "";
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private boolean renderGone;
+
+    /**
+     * Android gives the bridge to every page the WebView shows, frames included. So it only answers while the screen
+     * shows this app's own page: the Forever Home artifact on claude.ai (any frame inside it) or the offline copy.
+     * Another artifact or claude.ai page opened inside the app gets nothing: no records, no files, no phone features.
+     */
+    boolean ours() {
+        return PageRules.ours(currentUrl, cloudPage, HOST, ARTIFACT_ID, ARTIFACT_SLUG);
+    }
+    private volatile long refusedAt;
+    /** Notes a refused call in the background log (at most once a minute), so a change to claude.ai's addresses shows up. */
+    boolean refuse(String what) {
+        long now = System.currentTimeMillis();
+        if (now - refusedAt > 60000) { refusedAt = now; Log.add(this, "Bridge: refused " + what + " for " + pathOf(currentUrl)); }
+        return true;
+    }
 
     /** The page is running when it's collecting messages, whatever address claude.ai shows. */
     private boolean alive() { return System.currentTimeMillis() - lastPoll < 2500; }
@@ -178,6 +197,7 @@ public class MainActivity extends Activity {
         handleIntent(getIntent());
         if (state != null) web.restoreState(state);
         if (web.getUrl() == null) start();
+        else { currentUrl = web.getUrl(); cloudPage = isClaude(currentUrl); }
         ui.postDelayed(watcher, 1000);
     }
 
@@ -187,9 +207,9 @@ public class MainActivity extends Activity {
         if (cloud && online()) openCloud(); else openLocal();
     }
 
-    void openCloud() { runOnUiThread(new Runnable() { @Override public void run() { cloudPage = true; navAt = System.currentTimeMillis(); offlineBtn.setVisibility(View.GONE); web.loadUrl(CLOUD); } }); }
+    void openCloud() { runOnUiThread(new Runnable() { @Override public void run() { if (web == null) return; cloudPage = true; currentUrl = CLOUD; navAt = System.currentTimeMillis(); offlineBtn.setVisibility(View.GONE); web.loadUrl(CLOUD); } }); }
 
-    void openLocal() { runOnUiThread(new Runnable() { @Override public void run() { cloudPage = false; offlineBtn.setVisibility(View.GONE); web.loadUrl(LOCAL); } }); }
+    void openLocal() { runOnUiThread(new Runnable() { @Override public void run() { if (web == null) return; cloudPage = false; currentUrl = LOCAL; offlineBtn.setVisibility(View.GONE); web.loadUrl(LOCAL); } }); }
 
     private void showButton(String action) {
         btnAction = action;
@@ -368,9 +388,16 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    /** Another app could share a file:// address pointing at this app's own records; only files outside /data are read. */
+    static boolean outside(Uri uri) {
+        if (!"file".equals(uri.getScheme())) return true;
+        try { String p = new File(uri.getPath()).getCanonicalPath(); return !p.startsWith("/data"); } catch (Exception e) { return false; }
+    }
+
     /** A picture as JPEG base64, at most 1568 px (what Claude reads best), turned the right way up. */
     private String jpeg(Uri uri) throws IOException {
         File src;
+        if ("file".equals(uri.getScheme()) && !outside(uri)) throw new IOException("That file can't be read");
         if ("file".equals(uri.getScheme()) && uri.getPath() != null) src = new File(uri.getPath());
         else {
             src = new File(new File(getCacheDir(), "shared"), "picked.jpg");
@@ -413,7 +440,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
-        web.saveState(out);
+        if (web != null && !renderGone) web.saveState(out);
     }
 
     @Override
@@ -441,6 +468,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (web == null) { super.onBackPressed(); return; }
         if (System.currentTimeMillis() - lastPoll < 2500) { push("back"); return; }
         String url = web.getUrl();
         if (cloudPage && url != null && isClaude(url) && !isAuthPath(pathOf(url))) { bounces = 0; openCloud(); return; }
@@ -513,6 +541,21 @@ public class MainActivity extends Activity {
 
         @Override
         public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) { route(url); }
+
+        /**
+         * Android 8+: when the system stops WebView's page process (often for memory) or it crashes, the app would close
+         * with it. Instead the dead view is thrown away and the screen starts again, as if just opened.
+         */
+        public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+            Log.add(MainActivity.this, "The page stopped (" + (detail != null && detail.didCrash() ? "crashed" : "closed by Android for memory") + "): reopening");
+            renderGone = true;
+            ui.removeCallbacks(watcher);
+            if (view.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) view.getParent()).removeView(view);
+            view.destroy();
+            if (view == web) web = null;
+            recreate();
+            return true;
+        }
 
         @Override
         public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
@@ -605,7 +648,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public int versionCode() { return Updates.myCode(MainActivity.this); }
 
         // ---------------- messages, connection, navigation
-        @JavascriptInterface public String poll() {
+        @JavascriptInterface public String poll() { if (!ours() && refuse("poll")) return null;
             lastPoll = System.currentTimeMillis();
             JSONArray a = new JSONArray();
             String s;
@@ -613,27 +656,27 @@ public class MainActivity extends Activity {
             while (n < 20 && (s = events.poll()) != null) { try { a.put(new JSONObject(s)); } catch (Exception e) { /* skip */ } n++; }
             return a.toString();
         }
-        @JavascriptInterface public String mode() { return cloudPage ? "cloud" : "local"; }
-        @JavascriptInterface public String pagePath() { return pathOf(currentUrl); }
-        @JavascriptInterface public String preferredMode() { return prefs.getString("mode", "cloud"); }
-        @JavascriptInterface public boolean online() { return MainActivity.this.online(); }
-        @JavascriptInterface public void barReport(String s) { if (s != null && s.length() < 300) Log.add(MainActivity.this, "Claude's top bar: " + s); }
-        @JavascriptInterface public boolean claudeBarShown() { return prefs.getBoolean("claudeBar", false); }
-        @JavascriptInterface public void showClaudeBar(boolean show) {
+        @JavascriptInterface public String mode() { if (!ours() && refuse("mode")) return null; return cloudPage ? "cloud" : "local"; }
+        @JavascriptInterface public String pagePath() { if (!ours() && refuse("pagePath")) return null; return pathOf(currentUrl); }
+        @JavascriptInterface public String preferredMode() { if (!ours() && refuse("preferredMode")) return null; return prefs.getString("mode", "cloud"); }
+        @JavascriptInterface public boolean online() { if (!ours() && refuse("online")) return false; return MainActivity.this.online(); }
+        @JavascriptInterface public void barReport(String s) { if (!ours() && refuse("barReport")) return; if (s != null && s.length() < 300) Log.add(MainActivity.this, "Claude's top bar: " + s); }
+        @JavascriptInterface public boolean claudeBarShown() { if (!ours() && refuse("claudeBarShown")) return false; return prefs.getBoolean("claudeBar", false); }
+        @JavascriptInterface public void showClaudeBar(boolean show) { if (!ours() && refuse("showClaudeBar")) return;
             prefs.edit().putBoolean("claudeBar", show).apply();
             js(show ? "window.__fhbar&&window.__fhbar.off()" : (barScript() == null ? "0" : barScript()));
         }
-        @JavascriptInterface public void goCloud() { prefs.edit().putString("mode", "cloud").apply(); openCloud(); }
-        @JavascriptInterface public void goLocal() { prefs.edit().putString("mode", "local").apply(); openLocal(); }
-        @JavascriptInterface public void finish() { runOnUiThread(new Runnable() { @Override public void run() { MainActivity.this.finish(); } }); }
-        @JavascriptInterface public void reload() { runOnUiThread(new Runnable() { @Override public void run() { web.reload(); } }); }
-        @JavascriptInterface public String log() { return Log.get(MainActivity.this); }
+        @JavascriptInterface public void goCloud() { if (!ours() && refuse("goCloud")) return; prefs.edit().putString("mode", "cloud").apply(); openCloud(); }
+        @JavascriptInterface public void goLocal() { if (!ours() && refuse("goLocal")) return; prefs.edit().putString("mode", "local").apply(); openLocal(); }
+        @JavascriptInterface public void finish() { if (!ours() && refuse("finish")) return; runOnUiThread(new Runnable() { @Override public void run() { MainActivity.this.finish(); } }); }
+        @JavascriptInterface public void reload() { if (!ours() && refuse("reload")) return; runOnUiThread(new Runnable() { @Override public void run() { if (web != null) web.reload(); } }); }
+        @JavascriptInterface public String log() { if (!ours() && refuse("log")) return null; return Log.get(MainActivity.this); }
 
         // ---------------- records kept on the phone: last synced copy + changes waiting to sync
-        @JavascriptInterface public String loadMirror() { return readFile("mirror.json"); }
-        @JavascriptInterface public boolean saveMirror(String json) { return json != null && json.length() < 5000000 && writeFile("mirror.json", json); }
-        @JavascriptInterface public synchronized String peekOutbox() { String s = readFile("outbox.json"); return s == null ? "[]" : s; }
-        @JavascriptInterface public synchronized boolean outboxPush(String opJson) {
+        @JavascriptInterface public String loadMirror() { if (!ours() && refuse("loadMirror")) return null; return readFile("mirror.json"); }
+        @JavascriptInterface public boolean saveMirror(String json) { if (!ours() && refuse("saveMirror")) return false; return json != null && json.length() < 5000000 && writeFile("mirror.json", json); }
+        @JavascriptInterface public synchronized String peekOutbox() { if (!ours() && refuse("peekOutbox")) return null; String s = readFile("outbox.json"); return s == null ? "[]" : s; }
+        @JavascriptInterface public synchronized boolean outboxPush(String opJson) { if (!ours() && refuse("outboxPush")) return false;
             try {
                 String s = readFile("outbox.json");
                 JSONArray a = s == null ? new JSONArray() : new JSONArray(s);
@@ -642,7 +685,7 @@ public class MainActivity extends Activity {
             } catch (Exception e) { return false; }
         }
         /** Removes the first n changes once they've been saved to Claude. */
-        @JavascriptInterface public synchronized boolean ackOutbox(int n) {
+        @JavascriptInterface public synchronized boolean ackOutbox(int n) { if (!ours() && refuse("ackOutbox")) return false;
             try {
                 String s = readFile("outbox.json");
                 JSONArray a = s == null ? new JSONArray() : new JSONArray(s), rest = new JSONArray();
@@ -650,14 +693,14 @@ public class MainActivity extends Activity {
                 return writeFile("outbox.json", rest.toString());
             } catch (Exception e) { return false; }
         }
-        @JavascriptInterface public String prefGet(String k) { return prefs.getString("p:" + k, null); }
-        @JavascriptInterface public void prefSet(String k, String v) {
+        @JavascriptInterface public String prefGet(String k) { if (!ours() && refuse("prefGet")) return null; return prefs.getString("p:" + k, null); }
+        @JavascriptInterface public void prefSet(String k, String v) { if (!ours() && refuse("prefSet")) return;
             if (v == null) prefs.edit().remove("p:" + k).apply(); else prefs.edit().putString("p:" + k, v).apply();
         }
 
         // ---------------- keeping the offline copy up to date
-        @JavascriptInterface public String offlineVersion() { return prefs.getInt("copyBuild", 0) == build() ? prefs.getString("copyVersion", "") : ""; }
-        @JavascriptInterface public boolean saveOfflineCopy(String src, String ver) {
+        @JavascriptInterface public String offlineVersion() { if (!ours() && refuse("offlineVersion")) return null; return prefs.getInt("copyBuild", 0) == build() ? prefs.getString("copyVersion", "") : ""; }
+        @JavascriptInterface public boolean saveOfflineCopy(String src, String ver) { if (!ours() && refuse("saveOfflineCopy")) return false;
             if (src == null || src.length() < 20000 || !src.contains("HomeApp") || !src.trim().toLowerCase().startsWith("<!doctype")) return false;
             if (!writeFile("offline.html", src)) return false;
             prefs.edit().putString("copyVersion", ver).putInt("copyBuild", build()).apply();
@@ -666,48 +709,48 @@ public class MainActivity extends Activity {
         }
 
         // ---------------- reminders
-        @JavascriptInterface public void setReminders(String json) { Reminders.save(MainActivity.this, json); }
-        @JavascriptInterface public String testReminder() { return Reminders.post(MainActivity.this, Reminders.TEST); }
-        @JavascriptInterface public boolean notificationsAllowed() { return Reminders.enabled(MainActivity.this); }
-        @JavascriptInterface public void requestNotifications() {
+        @JavascriptInterface public void setReminders(String json) { if (!ours() && refuse("setReminders")) return; Reminders.save(MainActivity.this, json); }
+        @JavascriptInterface public String testReminder() { if (!ours() && refuse("testReminder")) return null; return Reminders.post(MainActivity.this, Reminders.TEST); }
+        @JavascriptInterface public boolean notificationsAllowed() { if (!ours() && refuse("notificationsAllowed")) return false; return Reminders.enabled(MainActivity.this); }
+        @JavascriptInterface public void requestNotifications() { if (!ours() && refuse("requestNotifications")) return;
             if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFY);
             else openAppSettings();
         }
-        @JavascriptInterface public void openAppSettings() {
+        @JavascriptInterface public void openAppSettings() { if (!ours() && refuse("openAppSettings")) return;
             launch(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }
 
         // ---------------- updates of the app itself (the page updates on its own)
-        @JavascriptInterface public String updateState() { return Updates.stateJson(MainActivity.this).toString(); }
-        @JavascriptInterface public void updateCheck() {
+        @JavascriptInterface public String updateState() { if (!ours() && refuse("updateState")) return null; return Updates.stateJson(MainActivity.this).toString(); }
+        @JavascriptInterface public void updateCheck() { if (!ours() && refuse("updateCheck")) return;
             new Thread(new Runnable() { @Override public void run() { Updates.check(MainActivity.this, true); pushUpdateState(); } }).start();
         }
-        @JavascriptInterface public void updateInstall() {
+        @JavascriptInterface public void updateInstall() { if (!ours() && refuse("updateInstall")) return;
             new Thread(new Runnable() { @Override public void run() { Updates.install(MainActivity.this, true); pushUpdateState(); } }).start();
         }
-        @JavascriptInterface public boolean installAllowed() { return Updates.allowed(MainActivity.this); }
-        @JavascriptInterface public void openInstallSettings() { launch(Updates.allowIntent(MainActivity.this)); }
+        @JavascriptInterface public boolean installAllowed() { if (!ours() && refuse("installAllowed")) return false; return Updates.allowed(MainActivity.this); }
+        @JavascriptInterface public void openInstallSettings() { if (!ours() && refuse("openInstallSettings")) return; launch(Updates.allowIntent(MainActivity.this)); }
 
         // ---------------- Golden Nest, the family's money app on this phone (see Link.java)
-        @JavascriptInterface public boolean linkPut(String json) { return Link.put(MainActivity.this, json, Updates.myName(MainActivity.this)); }
-        @JavascriptInterface public String linkGet() { return Link.read(MainActivity.this); }
-        @JavascriptInterface public String linkPeerVersion() { return Link.peerVersion(MainActivity.this); }
-        @JavascriptInterface public boolean linkOpen() { return Link.open(MainActivity.this); }
+        @JavascriptInterface public boolean linkPut(String json) { if (!ours() && refuse("linkPut")) return false; return Link.put(MainActivity.this, json, Updates.myName(MainActivity.this)); }
+        @JavascriptInterface public String linkGet() { if (!ours() && refuse("linkGet")) return null; return Link.read(MainActivity.this); }
+        @JavascriptInterface public String linkPeerVersion() { if (!ours() && refuse("linkPeerVersion")) return null; return Link.peerVersion(MainActivity.this); }
+        @JavascriptInterface public boolean linkOpen() { if (!ours() && refuse("linkOpen")) return false; return Link.open(MainActivity.this); }
 
         // ---------------- other apps and links
-        @JavascriptInterface public boolean openUrl(String url) {
+        @JavascriptInterface public boolean openUrl(String url) { if (!ours() && refuse("openUrl")) return false;
             if (url == null || !(url.startsWith("https://") || url.startsWith("http://") || url.startsWith("tel:") || url.startsWith("mailto:"))) return false;
             return launch(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }
-        @JavascriptInterface public boolean hasApp(String pkg) { return installed(pkg); }
-        @JavascriptInterface public boolean openApp(String pkg) {
+        @JavascriptInterface public boolean hasApp(String pkg) { if (!ours() && refuse("hasApp")) return false; return installed(pkg); }
+        @JavascriptInterface public boolean openApp(String pkg) { if (!ours() && refuse("openApp")) return false;
             Intent go = getPackageManager().getLaunchIntentForPackage(pkg);
             return go != null && launch(go.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }
-        @JavascriptInterface public boolean copy(String text) {
+        @JavascriptInterface public boolean copy(String text) { if (!ours() && refuse("copy")) return false;
             try { ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Forever Home", text)); return true; } catch (Exception e) { return false; }
         }
-        @JavascriptInterface public void share(final String title, final String text) {
+        @JavascriptInterface public void share(final String title, final String text) { if (!ours() && refuse("share")) return;
             runOnUiThread(new Runnable() {
                 @Override public void run() {
                     Intent i = new Intent(Intent.ACTION_SEND);
@@ -720,7 +763,7 @@ public class MainActivity extends Activity {
         }
 
         // ---------------- files
-        @JavascriptInterface public String saveFile(String name, String type, String data) {
+        @JavascriptInterface public String saveFile(String name, String type, String data) { if (!ours() && refuse("saveFile")) return null;
             String safe = name.replaceAll("[^A-Za-z0-9._ -]", "_");
             try {
                 byte[] bytes = data.getBytes("UTF-8");

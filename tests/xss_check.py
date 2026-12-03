@@ -1,0 +1,46 @@
+"""Forever Home: hostile text must never run as code. Claude's reading of a listing, the shared listing text and Golden
+Nest's summary are filled with HTML and script; nothing may run and no element may be injected.
+Run: python3 tests/xss_check.py"""
+import json, os, sys
+from playwright.sync_api import sync_playwright
+HERE = os.path.dirname(os.path.abspath(__file__))
+PAGE = "file://" + os.path.join(HERE, "..", "web", "app.html")
+BAD = '<img src=x onerror="window.__pwned=(window.__pwned||0)+1"><script>window.__pwned=99</script>"\'><b id=inj>'
+ANSWER = {"title": BAD, "address": BAD, "area": BAD, "price": 200000, "priceQualifier": BAD, "beds": 4, "toilets": 2, "type": BAD, "tenure": "freehold",
+  "chiefRent": BAD, "councilTaxBand": BAD, "epc": BAD, "built": BAD, "sale": BAD, "chain": BAD, "features": [BAD, BAD], "evidence": {"price": BAD, "tenure": BAD},
+  "material": {"price": True}, "flags": [{"level": "red", "text": BAD, "why": BAD}, {"level": BAD, "text": BAD}], "questions": [BAD], "photoNotes": [BAD], "summary": BAD}
+NEST = {"ok": True, "data": {"kind": "golden-nest", "at": 1, "home": {"price": BAD, "need": BAD, "have": BAD, "status": BAD, "keysBy": BAD, "reaches": BAD},
+  "plan": {"lisa": BAD, "savings": BAD}, "lisa": {"value": BAD, "bonusToCome": BAD}, "savings": {"house": BAD},
+  "cards": {"owed": BAD, "monthly": BAD, "debtFree": BAD, "list": [{"name": BAD, "bnpl": True}]}, "car": {"monthly": BAD, "left": BAD, "last": BAD},
+  "readiness": {"done": BAD, "total": BAD, "list": [{"title": BAD, "ok": False}]}}}
+MOCK = """
+window.__ev=[{t:'shared', data:{text:%s, subject:%s, images:[]}}];
+window.HomeApp={platform:()=>"android 14",version:()=>"1.1.1",versionCode:()=>3,poll:()=>{const a=JSON.stringify(window.__ev);window.__ev=[];return a;},
+ loadMirror:()=>null,saveMirror:()=>true,peekOutbox:()=>"[]",outboxPush:()=>true,ackOutbox:()=>true,setReminders:()=>{},notificationsAllowed:()=>true,
+ updateState:()=>JSON.stringify({version:%s,status:%s,ready:true,readyName:%s,allowed:false}),log:()=>%s,claudeBarShown:()=>false,offlineVersion:()=>"",copy:()=>true,finish:()=>{},
+ linkPut:()=>true,linkGet:()=>JSON.stringify(%s),linkPeerVersion:()=>%s,linkOpen:()=>true};
+const ANSWER=%s;
+const sample = async () => ({text: JSON.stringify(ANSWER)}); sample.limits = async () => ({images:{maxCount:5}});
+window.claude = {use: async n => n === 'sample' ? sample : null};
+""" % tuple(json.dumps(x) for x in [BAD, BAD, BAD, BAD, BAD, BAD, NEST, BAD, ANSWER])
+results = []
+def ok(name, cond, detail=""):
+    results.append(cond); print(("PASS " if cond else "FAIL ") + name + (("  — " + str(detail)[:200]) if detail else ""))
+with sync_playwright() as p:
+    b = p.chromium.launch(); pg = b.new_page(viewport={"width": 393, "height": 852}); pg.add_init_script(MOCK); errors = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.goto(PAGE); pg.wait_for_timeout(2500)
+    ok("shared listing text lands in the box as text", BAD in pg.input_value("#ckText"))
+    pg.click("[data-act=runcheck]"); pg.wait_for_timeout(1500)
+    pg.wait_for_timeout(500)
+    for v in ["homes", "money", "home", "journey", "settings", "family", "tasks"]:
+        pg.evaluate("v => location.hash = v", v); pg.wait_for_timeout(350)
+        if v == "homes":   # the checked home opens by itself; then the list, then compare
+            ok("the checked home opened", pg.locator("[data-act=back]").count() == 1)
+            pg.click("[data-act=back]"); pg.wait_for_timeout(300)
+    pwned = pg.evaluate("window.__pwned || 0"); inj = pg.evaluate("document.querySelectorAll('#inj, img[src=x]').length")
+    ok("nothing ran from Claude's answer, the shared text or Golden Nest's summary", pwned == 0, pwned)
+    ok("no element was injected", inj == 0, inj)
+    ok("no page errors", not errors, errors)
+    b.close()
+print(f"\n{sum(results)}/{len(results)} passed"); sys.exit(0 if all(results) else 1)

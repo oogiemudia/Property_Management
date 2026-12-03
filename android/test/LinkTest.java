@@ -24,6 +24,9 @@ public class LinkTest {
         ok(new JSONObject(LinkRules.status("Golden Nest", true, true, null, "old")).getString("why").equals("old"), "too old to share");
         ok(new JSONObject(LinkRules.status("Golden Nest", true, true, null, null)).getString("why").equals("empty"), "nothing shared yet");
         ok(new JSONObject(LinkRules.status("Golden Nest", true, true, "garbage", null)).getString("why").equals("error"), "a broken summary");
+        byte[] b = LinkRules.unhex(fp);
+        ok(b != null && b.length == 32 && (b[0] & 0xff) == 0x28 && (b[31] & 0xff) == 0xaf, "fingerprint to bytes");
+        ok(LinkRules.unhex("abc") == null && LinkRules.unhex(null) == null, "a short fingerprint gives no bytes");
         System.out.println("LinkTest: " + pass + " passed, " + fail + " failed");
         if (fail > 0) System.exit(1);
     }

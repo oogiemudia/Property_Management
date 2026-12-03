@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and sign the Forever Home APK with the plain Android command-line tools (no Gradle), as DG20 Care does.
+# Build and sign the Forever Home APK with the plain Android command-line tools (no Gradle), as the family car-care app does.
 #   Ubuntu: sudo apt install aapt apksigner zipalign android-sdk-platform-23 dalvik-exchange
 # Usage: KEYSTORE=path/to/foreverhome.jks KS_PASS=... ./build-apk.sh
 # Keep the same keystore for every update: Android only installs an update signed with the same key.
@@ -14,7 +14,9 @@ rm -rf build assets && mkdir -p build/classes assets/www
 cp ../web/app.html assets/www/index.html
 cp ../web/claude-bar.js assets/claude-bar.js
 aapt package -f -M AndroidManifest.xml -S res -A assets -I "$ANDROID_JAR" -F build/unsigned.apk
-javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -Xlint:-options -encoding UTF-8 -d build/classes $(find src -name '*.java')
+# stubs/: newer Android classes the app refers to (only called on phones that have them); compiled, never packaged
+mkdir -p build/stubs && javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -Xlint:-options -d build/stubs $(find stubs -name '*.java')
+javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -classpath build/stubs -Xlint:-options -encoding UTF-8 -d build/classes $(find src -name '*.java')
 dalvik-exchange --dex --output=build/classes.dex build/classes
 (cd build && aapt add -f unsigned.apk classes.dex >/dev/null)
 zipalign -f -p 4 build/unsigned.apk build/aligned.apk

@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Home-buying reminders that keep coming back until the job is done (the DG20 Care way).
+ * Home-buying reminders that keep coming back until the job is done (the the family car-care app way).
  * The page sends {"time":"19:00","items":[{"title":"Pay into the LISA","from":"2026-12-05","k":"task"},
  * {"title":"Viewing: 12 Oak St","from":"2026-12-09","until":"2026-12-10","k":"date"}]} whenever anything changes.
  * Every evening at the chosen time one notification lists what's overdue or due, and it keeps coming each day
@@ -34,6 +34,13 @@ public class Reminders extends BroadcastReceiver {
     static final int EVENING = 1, TEST = 0;
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("reminders", Context.MODE_PRIVATE); }
+    /** A random key only this app's own alarm carries: the receiver has to be open to the system (for restarts and
+     *  updates), and this stops another app from setting off reminders through it. */
+    static synchronized String key(Context c) {
+        String k = prefs(c).getString("key", null);
+        if (k == null) { k = java.util.UUID.randomUUID().toString(); prefs(c).edit().putString("key", k).apply(); }
+        return k;
+    }
 
     static void save(Context c, String json) {
         prefs(c).edit().putString("json", json).apply();
@@ -55,7 +62,7 @@ public class Reminders extends BroadcastReceiver {
         if (cal.getTimeInMillis() <= System.currentTimeMillis() + 30000) cal.add(Calendar.DAY_OF_MONTH, 1);
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
-        Intent i = new Intent(c, Reminders.class).setAction(ACTION).putExtra("slot", EVENING);
+        Intent i = new Intent(c, Reminders.class).setAction(ACTION).putExtra("slot", EVENING).putExtra("key", key(c));
         PendingIntent pi = PendingIntent.getBroadcast(c, EVENING, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         // inexact but allowed while the phone dozes; needs no special alarm permission
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.getTimeInMillis(), pi);
@@ -72,6 +79,7 @@ public class Reminders extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent intent) {
         String a = intent.getAction();
+        if (ACTION.equals(a) && !key(c).equals(intent.getStringExtra("key"))) { Log.add(c, "Reminders: ignored a request that didn't come from this app"); return; }
         if (ACTION.equals(a)) post(c, intent.getIntExtra("slot", EVENING));
         schedule(c);   // boot, app update, or after each reminder: set the next one
         if (!ACTION.equals(a)) {

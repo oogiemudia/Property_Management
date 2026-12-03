@@ -1,7 +1,7 @@
 # Forever Home
 
 A house-hunting companion for one family buying a large freehold home in Greater Manchester or Lancashire.
-It is built in the same way as DG20 Care: a live Claude artifact page wrapped in a small Android app.
+It is built in the same way as the family car-care app: a live Claude artifact page wrapped in a small Android app.
 
 - **The page** (`web/app.html`) is published as a Claude artifact. Records live in the artifact's own storage in Claude,
   and "Check a listing" asks Claude on your own plan, with no API key.
@@ -21,6 +21,8 @@ It is built in the same way as DG20 Care: a live Claude artifact page wrapped in
 | Family | The brief, councils with ONS prices, a room planner using the government's bedroom standard and school stages, and "What matters", compared in pairs, for each spouse |
 
 **Golden Nest link (1.1):** on the phone, Forever Home reads the family's money app, [Golden Nest](https://github.com/oogiemudia/Golden-Nest) (app 1.3): what's saved for the home (the LISA with its bonus to come, plus house savings), what its Plan puts into the LISA and savings each month, cards and when they're cleared, car finance and mortgage readiness. Money uses these figures (they can be switched off), Home's ready-by date uses them, and the first journey step shows Golden Nest's readiness checks. In return Golden Nest gets the house hunt: the brief, what a home at the top price needs, the best-fitting homes, viewings, an offer and the journey. Each app keeps its summary in its own storage and shares it through `LinkProvider` (authority `app.foreverhome.link`); each checks the other is signed with that app's own key (pinned SHA-256 fingerprints in `Link.java`). It never leaves the phone, except that the page keeps the last Golden Nest summary in its own storage in Claude (`fh/nest`).
+
+**Hardening (1.1.1, 3 Dec 2026 resilience check):** the bridge answers only Forever Home's own page (its artifact on claude.ai, any frame inside it, or the offline copy; `PageRules`), so another artifact or claude.ai page opened inside the app gets nothing; reminder alarms carry a random key so other apps can't set them off; shared `file://` addresses inside /data are refused; `allowBackup` is off (records and the Claude sign-in stay out of cloud backups); if WebView's page process is killed or crashes, the screen starts again instead of the app closing (`onRenderProcessGone`, compiled against `android/stubs/`); listing checks tell Claude to treat the listing as data and flag any instructions hidden in it. Updates were already checked by checksum, package name and signing key.
 
 **Rules it keeps:** it never reads Rightmove, Zoopla or OnTheMarket pages (their terms forbid it); listings only come in when you share or paste them. Claude may use only the listing's words. It never makes offers, signs anything or moves money.
 
@@ -48,7 +50,9 @@ Tests:
 ```
 node tests/logic.test.js
 python3 tests/link_check.py        # the Golden Nest link, in a headless browser
-AJ=/usr/lib/android-sdk/platforms/android-23/android.jar; mkdir -p out && javac -cp android/test/lib/org-json.jar:$AJ -d out $(find android/src -name '*.java') android/test/UpdateTest.java android/test/LinkTest.java && java -cp out:android/test/lib/org-json.jar:$AJ app.foreverhome.UpdateTest && java -cp out:android/test/lib/org-json.jar:$AJ app.foreverhome.LinkTest
+python3 tests/xss_check.py         # hostile text never runs
+AJ=/usr/lib/android-sdk/platforms/android-23/android.jar; mkdir -p out/stubs out/c && javac -bootclasspath $AJ -d out/stubs $(find android/stubs -name '*.java') && javac -bootclasspath $AJ -cp out/stubs:android/test/lib/org-json.jar -d out/c $(find android/src -name '*.java') android/test/*.java
+for t in UpdateTest LinkTest PageRulesTest; do java -cp out/c:android/test/lib/org-json.jar:$AJ app.foreverhome.$t; done
 ```
 
 ## Sources behind the figures

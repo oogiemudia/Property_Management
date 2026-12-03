@@ -47,7 +47,23 @@ final class Link {
 
     static boolean installed(Context c) { return certOf(c, PEER_PKG) != null; }
 
-    static boolean trusted(Context c, String pkg) { return PEER_PKG.equals(pkg) && LinkRules.same(certOf(c, pkg), PEER_CERT); }
+    static boolean trusted(Context c, String pkg) { return PEER_PKG.equals(pkg) && signedBy(c, pkg, PEER_CERT); }
+
+    /**
+     * Is this app signed with that certificate? Android 9+ answers itself (PackageManager.hasSigningCertificate, which
+     * also follows a key that was rotated); older phones compare the single signing certificate.
+     */
+    static boolean signedBy(Context c, String pkg, String cert) {
+        byte[] want = LinkRules.unhex(cert);
+        if (want == null) return false;
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            try {
+                return (Boolean) PackageManager.class.getMethod("hasSigningCertificate", String.class, byte[].class, int.class)
+                    .invoke(c.getPackageManager(), pkg, want, 1 /* CERT_INPUT_SHA256 */);
+            } catch (Exception e) { /* fall back below */ }
+        }
+        return LinkRules.same(certOf(c, pkg), cert);
+    }
 
     /** For LinkProvider: is the app asking (by its Linux user id) the other app, signed with its key? */
     static boolean callerOk(Context c, int uid) {
@@ -87,7 +103,7 @@ final class Link {
     /** The other app's summary, as the status JSON in LinkRules.status. Runs a quick call into the other app. */
     static String read(Context c) {
         String cert = certOf(c, PEER_PKG);
-        boolean have = cert != null, ok = have && LinkRules.same(cert, PEER_CERT);
+        boolean have = cert != null, ok = have && signedBy(c, PEER_PKG, PEER_CERT);
         if (!ok) return LinkRules.status(PEER, have, false, null, null);
         try {
             Bundle b = c.getContentResolver().call(Uri.parse("content://" + PEER_AUTHORITY), "get", null, null);

@@ -19,6 +19,15 @@ final class LinkRules {
         return x.length() == 64 && x.equals(y);
     }
 
+    /** Hex back to bytes (for PackageManager.hasSigningCertificate); null unless it's a full SHA-256. */
+    static byte[] unhex(String fp) {
+        String x = norm(fp);
+        if (x.length() != 64) return null;
+        byte[] b = new byte[32];
+        for (int i = 0; i < 32; i++) b[i] = (byte) Integer.parseInt(x.substring(i * 2, i * 2 + 2), 16);
+        return b;
+    }
+
     /** The page's summary checked and stamped before it's kept for the other app; null if it isn't a JSON object. */
     static String outgoing(String json, long now, String from, String version) {
         if (json == null || json.length() > MAX) return null;
