@@ -119,5 +119,20 @@ ok(L.linkMoney(typed, {lisa: {value: 100, bonusToCome: 25}, savings: {house: 50}
 ok(L.linkMoney(typed, {plan: {lisa: "x"}}).lisaMonthly === 200, "a broken figure is ignored");
 ok(L.ago(Date.parse("2026-12-03T08:00:00Z"), Date.parse("2026-12-03T09:00:00Z")) === "1 hour ago" && L.ago(1000, 1000 + 60000) === "just now" && L.ago(0) === "", "how long ago");
 
+// Find homes (1.2): links that open the portals' own searches, filled in from the brief
+ok(L.outcode(" m43 ") === "M43" && L.outcode("sk14") === "SK14" && L.outcode("EC1A") === "EC1A", "postcode districts tidied");
+ok(L.outcode("M43 7TU") === null && L.outcode("Denton") === null && L.outcode("") === null && L.outcode('<b>') === null, "anything else refused");
+const sl = L.searchLinks("m43", 4, 450000);
+ok(sl.rm === "https://www.rightmove.co.uk/property-for-sale/M43/houses.html?minBedrooms=4&maxPrice=450000&sortType=6&dontShow=retirement%2CsharedOwnership", "Rightmove link: " + sl.rm);
+ok(sl.zp === "https://www.zoopla.co.uk/for-sale/houses/m43/?beds_min=4&price_max=450000", "Zoopla link: " + sl.zp);
+ok(sl.otm === "https://www.onthemarket.com/for-sale/property/m43/?min-bedrooms=4&max-price=450000", "OnTheMarket link: " + sl.otm);
+ok(!/maxPrice|price_max|max-price/.test(Object.values(L.searchLinks("M32", 5, 0)).join(" ")), "no top price: left out of every link");
+ok(L.searchLinks("M32", "99", "£450,000").rm.includes("minBedrooms=10&maxPrice=450000"), "bedrooms capped, typed price read");
+ok(L.searchLinks("not a code", 4, 1) === null, "bad district: no links");
+ok(Object.values(sl).every(u => u.startsWith("https://")), "all https");
+const ac = L.alertCount([{code: "M43"}, {code: "M32"}], {M43: {rm: "2026-12-10", zp: "2026-12-10"}, M99: {rm: "x"}});
+ok(ac.total === 6 && ac.done === 2, "alerts counted per area and portal: " + JSON.stringify(ac));
+ok(L.alertCount([], {}).total === 0 && L.alertCount(null, null).done === 0, "no areas: nothing to count");
+
 console.log(`logic: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

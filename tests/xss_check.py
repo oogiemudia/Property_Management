@@ -18,7 +18,7 @@ window.__ev=[{t:'shared', data:{text:%s, subject:%s, images:[]}}];
 window.HomeApp={platform:()=>"android 14",version:()=>"1.1.1",versionCode:()=>3,poll:()=>{const a=JSON.stringify(window.__ev);window.__ev=[];return a;},
  loadMirror:()=>null,saveMirror:()=>true,peekOutbox:()=>"[]",outboxPush:()=>true,ackOutbox:()=>true,setReminders:()=>{},notificationsAllowed:()=>true,
  updateState:()=>JSON.stringify({version:%s,status:%s,ready:true,readyName:%s,allowed:false}),log:()=>%s,claudeBarShown:()=>false,offlineVersion:()=>"",copy:()=>true,finish:()=>{},
- linkPut:()=>true,linkGet:()=>JSON.stringify(%s),linkPeerVersion:()=>%s,linkOpen:()=>true};
+ openUrl:u=>{(window.__opened=window.__opened||[]).push(u);return true;},linkPut:()=>true,linkGet:()=>JSON.stringify(%s),linkPeerVersion:()=>%s,linkOpen:()=>true};
 const ANSWER=%s;
 const sample = async () => ({text: JSON.stringify(ANSWER)}); sample.limits = async () => ({images:{maxCount:5}});
 window.claude = {use: async n => n === 'sample' ? sample : null};
@@ -38,6 +38,21 @@ with sync_playwright() as p:
         if v == "homes":   # the checked home opens by itself; then the list, then compare
             ok("the checked home opened", pg.locator("[data-act=back]").count() == 1)
             pg.click("[data-act=back]"); pg.wait_for_timeout(300)
+    # Find homes (1.2): a hostile area name stays text, and the portal buttons open the filled-in searches
+    pg.evaluate("location.hash = 'find'"); pg.wait_for_timeout(350)
+    pg.fill("#pName", BAD); pg.fill("#pCode", " m43"); pg.click("[data-act=addplace]"); pg.wait_for_timeout(300)
+    ok("the area was added as text (names are cut to 40 characters)", pg.locator("[data-delplace=M43]").count() == 1 and BAD[:40] in pg.inner_text("#main"))
+    pg.fill("#pCode", "M43 7TU"); pg.click("[data-act=addplace]"); pg.wait_for_timeout(300)
+    ok("a full postcode is refused", pg.locator("[data-delplace]").count() == 1)
+    pg.click("[data-portal=rm][data-code=M43]"); pg.click("[data-portal=otm][data-code=M43]"); pg.wait_for_timeout(200)
+    opened = pg.evaluate("window.__opened || []")
+    ok("Rightmove and OnTheMarket searches opened", len(opened) == 2 and opened[0].startswith("https://www.rightmove.co.uk/property-for-sale/M43/houses.html?minBedrooms=4") and opened[1].startswith("https://www.onthemarket.com/for-sale/property/m43/?min-bedrooms=4"), opened)
+    pg.check("[data-alert=rm][data-code=M43]"); pg.wait_for_timeout(300)
+    ok("an alert can be ticked", "1 of 3 alerts saved" in pg.inner_text("#main"))
+    pg.click("[data-addplace=M32]"); pg.wait_for_timeout(300)
+    ok("a suggested area adds with one tap", pg.locator("[data-delplace=M32]").count() == 1 and "1 of 6 alerts saved" in pg.inner_text("#main"))
+    pg.evaluate("location.hash = 'home'"); pg.wait_for_timeout(350)
+    ok("Home shows the searches", "1 of 6 alerts saved" in pg.inner_text("#main"))
     pwned = pg.evaluate("window.__pwned || 0"); inj = pg.evaluate("document.querySelectorAll('#inj, img[src=x]').length")
     ok("nothing ran from Claude's answer, the shared text or Golden Nest's summary", pwned == 0, pwned)
     ok("no element was injected", inj == 0, inj)

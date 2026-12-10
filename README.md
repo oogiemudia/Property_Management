@@ -15,6 +15,7 @@ It is built in the same way as the family car-care app: a live Claude artifact p
 |---|---|
 | Home | Ready-to-buy date, jobs due now, best-fitting homes, journey progress |
 | Check a listing | Paste a description or share screenshots. Claude pulls out the facts, quoting the listing's own words, flags risks such as leasehold, chief rent, auctions and pre-1919 houses, notes which material information (Parts A, B and C) is missing, and writes the questions to ask the agent |
+| Find homes (screens 1.2) | Saved searches for each area, by postcode district: one tap opens Rightmove, Zoopla or OnTheMarket's own search, filled in with the brief's bedrooms and a top price, in the portal's app if installed. You save the search there and turn on instant alerts, tick each alert off here, then share new listings in to check them. Warns above £450,000 (Lifetime ISA limit) and £500,000 (first-time buyer stamp duty relief) |
 | Homes | Every checked home with a fit score weighted by what matters to you both, your ratings, a viewing checklist, notes, and a side-by-side comparison |
 | Money | Cash needed (deposit, costs, stamp duty), ready-by date with the LISA bonus, mortgage payment and a +2% stress test, income multiple |
 | Journey | The ten steps from mortgage-ready to keys, with what each costs |
@@ -24,7 +25,7 @@ It is built in the same way as the family car-care app: a live Claude artifact p
 
 **Hardening (1.1.1, 3 Dec 2026 resilience check):** the bridge answers only Forever Home's own page (its artifact on claude.ai, any frame inside it, or the offline copy; `PageRules`), so another artifact or claude.ai page opened inside the app gets nothing; reminder alarms carry a random key so other apps can't set them off; shared `file://` addresses inside /data are refused; `allowBackup` is off (records and the Claude sign-in stay out of cloud backups); if WebView's page process is killed or crashes, the screen starts again instead of the app closing (`onRenderProcessGone`, compiled against `android/stubs/`); listing checks tell Claude to treat the listing as data and flag any instructions hidden in it. Updates were already checked by checksum, package name and signing key.
 
-**Rules it keeps:** it never reads Rightmove, Zoopla or OnTheMarket pages (their terms forbid it); listings only come in when you share or paste them. Claude may use only the listing's words. It never makes offers, signs anything or moves money.
+**Rules it keeps:** it never reads Rightmove, Zoopla or OnTheMarket pages (their terms forbid it); Find homes only opens the portals' own search pages, and listings only come in when you share or paste them. Claude may use only the listing's words. It never makes offers, signs anything or moves money.
 
 ## How updates reach the phone
 

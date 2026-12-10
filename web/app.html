@@ -246,7 +246,7 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.55)}
 /* =============================================================== LOGIC-START
    Pure functions, no page access: tested in Node by tests/logic.test.js. */
 const L = {};
-L.PAGE_VERSION = "1.1.2+2026-12-03";
+L.PAGE_VERSION = "1.2.0+2026-12-10";
 
 L.money = n => (n == null || !isFinite(n)) ? "—" : "£" + Math.round(n).toLocaleString("en-GB");
 L.pounds = n => (n == null || !isFinite(n)) ? "—" : "£" + (+n).toLocaleString("en-GB", {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -460,6 +460,25 @@ L.json = text => {
 };
 L.urlIn = text => { const m = /https:\/\/[^\s"'<>]+/.exec(text || ""); return m ? m[0].replace(/[).,]+$/, "") : null; };
 L.onlyLink = text => { const t = (text || "").trim(); const u = L.urlIn(t); return !!u && t.replace(u, "").replace(/check out this property|on rightmove|on zoopla|on onthemarket|[!.:\-–]/gi, "").trim().length < 60; };
+/* Find homes: links that open each portal's own search, filled in. Nothing is ever read back from the portals. */
+L.outcode = s => { const t = String(s == null ? "" : s).toUpperCase().replace(/\s+/g, ""); return /^[A-Z]{1,2}[0-9][0-9A-Z]?$/.test(t) ? t : null; };
+L.PORTALS = [["rm", "Rightmove"], ["zp", "Zoopla"], ["otm", "OnTheMarket"]];
+L.searchLinks = (code, beds, max) => {
+  const c = L.outcode(code);
+  if (!c) return null;
+  const b = Math.max(1, Math.min(10, Math.round(L.num(beds) || 1))), p = Math.max(0, Math.round(L.num(max) || 0)), lc = c.toLowerCase();
+  const q = o => Object.entries(o).filter(([, v]) => v !== "" && v != null && v !== 0).map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&");
+  return {
+    rm: "https://www.rightmove.co.uk/property-for-sale/" + c + "/houses.html?" + q({minBedrooms: b, maxPrice: p, sortType: 6, dontShow: "retirement,sharedOwnership"}),
+    zp: "https://www.zoopla.co.uk/for-sale/houses/" + lc + "/?" + q({beds_min: b, price_max: p}),
+    otm: "https://www.onthemarket.com/for-sale/property/" + lc + "/?" + q({"min-bedrooms": b, "max-price": p})
+  };
+};
+L.alertCount = (places, alerts) => {
+  let total = 0, done = 0;
+  for (const pl of places || []) for (const [k] of L.PORTALS) { total++; if (alerts && alerts[pl.code] && alerts[pl.code][k]) done++; }
+  return {total, done};
+};
 /* =============================================================== LOGIC-END */
 if (typeof module !== "undefined" && module.exports) { module.exports = L; }
 else {
@@ -511,10 +530,14 @@ const DEFAULTS = {
   family: {names: {a: "Me", b: "My wife"}, kids: [], relative: true, study: true},
   answers: {a: {}, b: {}},
   journey: {},
-  settings: {remindTime: "19:00"}
+  settings: {remindTime: "19:00"},
+  search: {maxPrice: 0, places: [], alerts: {}}
 };
 const MUSTS = ["Downstairs WC", "Loft to convert", "Off-road parking", "Garden", "Near a station", "Near primary school", "Cellar"];
 const NEVERS = ["Leasehold", "Auction", "Flood zone", "Estate charge", "Chief rent", "Main road"];
+/* areas to search, by postcode district (unambiguous on every portal) */
+const PLACES = [["Droylsden", "M43"], ["Audenshaw and Denton", "M34"], ["Ashton-under-Lyne", "OL6"], ["Stretford", "M32"], ["Urmston", "M41"], ["Sale", "M33"],
+  ["Eccles", "M30"], ["Swinton", "M27"], ["Walkden and Worsley", "M28"], ["Chorlton", "M21"], ["Didsbury", "M20"], ["Prestwich", "M25"], ["Fulwood, Preston", "PR2"]];
 
 /* =============================================================== helpers */
 const $ = (s, el = document) => el.querySelector(s);
@@ -734,7 +757,7 @@ const tenureTag = t => { t = (t || "unknown").toLowerCase(); return t === "freeh
 
 /* =============================================================== views */
 let view = "home", openId = null, checkDraft = {text: "", images: []}, checkBusy = false, upd = null;
-const VIEWS = ["home", "homes", "check", "money", "journey", "family", "tasks", "settings"];
+const VIEWS = ["home", "homes", "find", "check", "money", "journey", "family", "tasks", "settings"];
 function go(v) { if (location.hash !== "#" + v) location.hash = v; else show(v); }
 function show(v) {
   view = VIEWS.includes(v) ? v : "home";
@@ -761,7 +784,7 @@ function draw() {
   $("#subline").textContent = S.state.brief.bedsMin + "–" + S.state.brief.bedsTarget + " bed" + (S.state.brief.freeholdOnly ? " freehold" : "") + " · " + sub;
   $("#tasksDot").hidden = !dueTasks().length;
   $("#setDot").hidden = !(upd && upd.ready);
-  const html = ({home: vHome, homes: vHomes, check: vCheck, money: vMoney, journey: vJourney, family: vFamily, tasks: vTasks, settings: vSettings}[view] || vHome)();
+  const html = ({home: vHome, homes: vHomes, find: vFind, check: vCheck, money: vMoney, journey: vJourney, family: vFamily, tasks: vTasks, settings: vSettings}[view] || vHome)();
   const keep = document.activeElement && document.activeElement.id && m.contains(document.activeElement) ? document.activeElement.id : null;
   m.innerHTML = `<div class="view">${S.note ? `<div class="notice warn">${esc(S.note)}</div>` : ""}${html}</div>`;
   bind(m);
@@ -788,9 +811,10 @@ function vHome() {
     <div class="sec-h"><h2>Due now</h2><button class="link" data-go="tasks">All jobs ›</button></div>
     ${due.length ? `<div class="list">${due.slice(0, 4).map(taskRow).join("")}</div>` : `<div class="empty">Nothing due. ${S.tasks.length ? "" : `<button class="btn small" data-act="suggest">Add suggested jobs</button>`}</div>`}
   </section>
+  ${findCard()}
   <section class="sec">
     <div class="sec-h"><h2>Best fits so far</h2><button class="link" data-go="homes">All homes ›</button></div>
-    ${top.length ? `<div class="list">${top.map(({h, f}) => homeRow(h, f)).join("")}</div>` : `<div class="empty">No homes checked yet.<span class="hint">Share a listing's screenshots from Rightmove, Zoopla or OnTheMarket to Forever Home, or paste its description.</span><button class="btn primary" data-go="check">Check your first listing</button></div>`}
+    ${top.length ? `<div class="list">${top.map(({h, f}) => homeRow(h, f)).join("")}</div>` : `<div class="empty">No homes checked yet.<span class="hint">Share a listing's screenshots from Rightmove, Zoopla or OnTheMarket to Forever Home, or paste its description.</span><span class="row"><button class="btn primary" data-go="check">Check your first listing</button><button class="btn" data-go="find">Set up searches</button></span></div>`}
   </section>
   <section class="card">
     <div class="row between"><h3>Buying journey</h3><button class="link" data-go="journey">Journey ›</button></div>
@@ -828,10 +852,77 @@ function vHomes() {
   const all = S.homes.map(h => ({h, f: fitOf(h)})).sort((a, b) => b.f.score - a.f.score);
   const list = all.filter(({h}) => homesFilter === "all" ? h.status !== "no" : (h.status || "idea") === homesFilter);
   return `<section class="sec">
-    <div class="sec-h"><h2>Homes</h2>${S.homes.length >= 2 ? `<button class="link" data-act="compare">Compare ›</button>` : ""}</div>
+    <div class="sec-h"><h2>Homes</h2><span class="row">${S.homes.length >= 2 ? `<button class="link" data-act="compare">Compare ›</button>` : ""}<button class="link" data-go="find">Find homes ›</button></span></div>
     <div class="chips">${[["all", "All"], ["short", "Shortlist"], ["viewing", "Viewing"], ["offer", "Offer"], ["no", "Not for us"]].map(([k, l]) => `<button class="chip" data-filter="${k}" aria-pressed="${homesFilter === k}">${l}</button>`).join("")}</div>
     ${list.length ? `<div class="list">${list.map(({h, f}) => homeRow(h, f)).join("")}</div>` : `<div class="empty">${S.homes.length ? "Nothing here yet." : "No homes yet. Check a listing and it lands here with its fit score."}<button class="btn primary" data-go="check">Check a listing</button></div>`}
     <p class="hint">Fit scores weigh price, space, freehold, condition, both journeys to work, schools, area and garden by what you and your wife said matters most (Family › What matters).</p>
+  </section>`;
+}
+
+/* =============================================================== Find homes */
+function ensureSearch() {
+  const st = S.state;
+  if (!st.search || typeof st.search !== "object") st.search = {};
+  if (!Array.isArray(st.search.places)) st.search.places = [];
+  if (!st.search.alerts || typeof st.search.alerts !== "object") st.search.alerts = {};
+  return st.search;
+}
+function searchOf() {
+  const s = S.state.search || {};
+  return {maxPrice: L.num(s.maxPrice) || L.num(S.state.brief.maxPrice) || 0, places: Array.isArray(s.places) ? s.places.filter(p => p && L.outcode(p.code)) : [], alerts: s.alerts && typeof s.alerts === "object" ? s.alerts : {}};
+}
+function addPlace(name, code) {
+  const c = L.outcode(code);
+  if (!c) { toast("Type a postcode district, like SK14"); return; }
+  const x = ensureSearch();
+  if (x.places.some(p => p.code === c)) { toast(c + " is already there"); return; }
+  if (x.places.length >= 12) { toast("12 areas at most"); return; }
+  x.places.push({name: String(name || c).trim().slice(0, 40) || c, code: c});
+  saveState(); render();
+}
+function findCard() {
+  const s = searchOf(), c = L.alertCount(s.places, s.alerts);
+  return `<section class="card">
+    <div class="row between"><h3>Find homes</h3><button class="link" data-go="find">${s.places.length ? "Searches ›" : "Set up ›"}</button></div>
+    <p class="small">${s.places.length ? `${esc(s.places.map(p => p.name).join(", "))} · up to ${L.money(s.maxPrice)} · ${c.done} of ${c.total} alerts saved` : "Let Rightmove, Zoopla and OnTheMarket send you new homes as soon as they're listed."}</p>
+  </section>`;
+}
+function vFind() {
+  const b = S.state.brief, s = searchOf(), max = s.maxPrice, beds = b.bedsMin || 4;
+  const c = L.alertCount(s.places, s.alerts), have = new Set(s.places.map(p => p.code));
+  const job = S.tasks.find(t => !t.done && /alert/i.test(t.title || "") && /rightmove/i.test(t.title || ""));
+  const placeCard = p => {
+    const al = s.alerts[p.code] || {};
+    return `<div class="card">
+      <div class="row between"><h3>${esc(p.name)} <span class="muted small">${esc(p.code)}</span></h3><button class="iconbtn" data-delplace="${esc(p.code)}" aria-label="Remove ${esc(p.name)}"><svg class="ic"><use href="#i-x"/></svg></button></div>
+      ${L.PORTALS.map(([k, name]) => `<div class="row between"><button class="btn small" data-portal="${k}" data-code="${esc(p.code)}"><svg class="ic"><use href="#i-link"/></svg>${name}</button><label class="toggle small">Alert saved<input type="checkbox" data-alert="${k}" data-code="${esc(p.code)}" ${al[k] ? "checked" : ""}></label></div>`).join("")}
+    </div>`;
+  };
+  return `<section class="sec">
+    <div class="sec-h"><h2>Find homes</h2><button class="link" data-go="homes">Homes ›</button></div>
+    <div class="card">
+      <h3>Let the portals search for you</h3>
+      <ol class="small" style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">
+        <li>Tap a portal under an area. It opens that portal's search for houses with ${esc(beds)}+ bedrooms up to ${L.money(max)}, in the portal's app if you have it.</li>
+        <li>Check the filters, then tap <b>Save search</b> or <b>Create alert</b> and turn on instant alerts. Tick it off here.</li>
+        <li>When an alert arrives, share the listing to Forever Home. It's checked against your brief, including freehold.</li>
+      </ol>
+      ${c.total ? `<div class="bar ${c.done === c.total ? "ok" : ""}"><i style="width:${Math.round(c.done / c.total * 100)}%"></i></div><p class="small muted">${c.done} of ${c.total} alerts saved.</p>` : ""}
+    </div>
+    ${c.total && c.done === c.total && job ? `<div class="notice good row between"><span>Every alert is saved.</span><button class="btn small primary" data-tick="${esc(job.id)}">Tick off the job</button></div>` : ""}
+    <div class="card">
+      <label class="f">Search up to (£)<input type="number" id="sMax" step="5000" min="0" value="${esc(max)}"></label>
+      ${max > 500000 ? `<div class="notice warn">Above £500,000 you lose your LISA bonus and first-time buyer stamp duty relief.</div>` : max > 450000 ? `<div class="notice warn">Above £450,000 you lose your LISA bonus. You keep your own savings.</div>` : ""}
+      <p class="hint">Bedrooms come from your brief (${esc(beds)}+). Listing checks still use your brief's top price of ${L.money(L.num(b.maxPrice))}; change it on Family if you need to.</p>
+    </div>
+    ${s.places.length ? s.places.map(placeCard).join("") : `<div class="empty">No areas yet. Add one below.</div>`}
+    <div class="card"><h3>Add an area</h3>
+      <div class="chips">${PLACES.filter(([, code]) => !have.has(code)).map(([n, code]) => `<button class="chip" data-addplace="${esc(code)}" data-name="${esc(n)}">${esc(n)} · ${esc(code)}</button>`).join("")}</div>
+      <div class="grid2"><label class="f">Name<input type="text" id="pName" placeholder="Hyde" maxlength="40"></label><label class="f">Postcode district<input type="text" id="pCode" placeholder="SK14" maxlength="5" autocapitalize="characters"></label></div>
+      <button class="btn small" data-act="addplace" style="align-self:flex-start"><svg class="ic"><use href="#i-plus"/></svg>Add</button>
+      <p class="hint">Searches use the postcode district (the first half of a postcode), so each one covers a clear area on every portal.</p>
+    </div>
+    <p class="hint">Forever Home only opens the portals' own search pages; it never reads them, because their terms forbid it. Many houses around Manchester are sold leasehold, and listings don't always say so, so share each likely one to check it.</p>
   </section>`;
 }
 
@@ -1091,6 +1182,14 @@ function bind(m) {
     on("hViewing", e => { h.viewing = e.target.value; saveHome(h); });
     on("hNotes", e => { h.notes = e.target.value; saveHome(h); });
   }
+  if (view === "find") {
+    $$("[data-portal]", m).forEach(btn => btn.onclick = () => { const l = L.searchLinks(btn.dataset.code, S.state.brief.bedsMin || 4, searchOf().maxPrice); if (l) openLink(l[btn.dataset.portal]); });
+    $$("[data-alert]", m).forEach(c => c.onchange = () => { const x = ensureSearch(), al = x.alerts[c.dataset.code] = x.alerts[c.dataset.code] || {}; if (c.checked) al[c.dataset.alert] = L.today(); else delete al[c.dataset.alert]; saveState(); render(); });
+    $$("[data-delplace]", m).forEach(b => b.onclick = () => { const x = ensureSearch(); x.places = x.places.filter(p => p.code !== b.dataset.delplace); delete x.alerts[b.dataset.delplace]; saveState(); render(); });
+    $$("[data-addplace]", m).forEach(b => b.onclick = () => addPlace(b.dataset.name, b.dataset.addplace));
+    const mx = $("#sMax", m);
+    if (mx) mx.onchange = () => { const v = L.num(mx.value); ensureSearch().maxPrice = v && v > 0 ? Math.round(v) : 0; saveState(); render(); };
+  }
   if (view === "check") {
     const t = $("#ckText", m);
     t.oninput = () => {
@@ -1154,6 +1253,7 @@ function tick(id) {
 async function act(a) {
   const h = openId && S.homes.find(x => x.id === openId);
   if (a === "back") { openId = null; render(); }
+  else if (a === "addplace") { const n = $("#pName"), c = $("#pCode"); addPlace(n ? n.value : "", c ? c.value : ""); }
   else if (a === "suggest") {
     const have = new Set(S.tasks.map(t => t.title));
     for (const s of SUGGESTED) if (!have.has(s.title)) { const d = new Date(); d.setDate(d.getDate() + s.days); S.tasks.push({id: uid(), title: s.title, due: L.iso(d), every: s.every}); }
