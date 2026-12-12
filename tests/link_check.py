@@ -60,6 +60,37 @@ with sync_playwright() as p:
     pg.locator(".card", has_text="Golden Nest").last.screenshot(path=SHOTS + "/settings-golden-nest.png")
     ok("N9 no page errors", not errors, errors)
     ctx.close()
+    # Safe Keeping, the document vault: its summary shows on the journey, and Forever Home says when the pack is needed
+    SAFE = {"ok": True, "peer": "Safe Keeping", "data": {"kind": "safe-keeping", "v": 2, "at": 0, "from": "Safe Keeping",
+      "pack": {"ready": 4, "total": 6, "missing": ["Bank statements (3 months)", "Proof of deposit"], "applyFrom": "2027-02-01"},
+      "reside": {"until": "2032-01-31", "monthsLeft": 61}, "car": None, "renewals": [], "pay": {"payslip": "2026-11-28"}, "due": 0}}
+    ctx = b.new_context(viewport={"width": 393, "height": 852}, device_scale_factor=2)
+    pg = ctx.new_page(); pg.add_init_script(MOCK.replace("linkOpen:", "linkGetFrom:k=>k==='app.safekeeping'?JSON.stringify(window.__sk):JSON.stringify(window.__in),linkOpenApp:k=>{window.__skopen=k;return true;},linkOpen:")
+      + "window.__sk=%s; window.__sk.data.at=Date.now()-3600e3;" % json.dumps(SAFE)); errors = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.goto(PAGE + "#journey"); pg.wait_for_timeout(2600)
+    txt = pg.inner_text("#main")
+    ok("S1 the journey shows Safe Keeping's mortgage pack", "From Safe Keeping" in txt and "4 of 6" in txt and "Proof of deposit" in txt and "61 months" in txt, txt[:300].replace("\n", " "))
+    pg.locator(".card", has_text="From Safe Keeping").first.screenshot(path=SHOTS + "/journey-from-safe-keeping.png")
+    pg.click("[data-act=opensafe]"); pg.wait_for_timeout(100)
+    ok("S2 Open Safe Keeping", pg.evaluate("window.__skopen") == "app.safekeeping")
+    pg.evaluate("location.hash='home'"); pg.wait_for_timeout(500)
+    ok("S3 Home's journey card says how ready the pack is", "Mortgage pack in Safe Keeping: 4 of 6 ready" in pg.inner_text("#main"))
+    pg.wait_for_timeout(1500)
+    out = pg.evaluate("window.__out"); last = out[-1] if out else {}
+    ok("S4 Safe Keeping is told when the pack is needed", bool(isinstance(last.get("needs"), dict) and last["needs"].get("packBy") and last["needs"].get("stage")), json.dumps(last.get("needs")))
+    pg.evaluate("() => { window.__sk = {ok:false, why:'old', peer:'Safe Keeping'}; }")
+    pg.evaluate("location.hash='journey'"); pg.wait_for_timeout(300)
+    ok("S5 a kept summary still shows after a failed read", "From Safe Keeping" in pg.inner_text("#main"))
+    ok("S6 no page errors", not errors, errors)
+    ctx.close()
+    # Safe Keeping too old to link, nothing kept: the journey says to update it
+    ctx = b.new_context(viewport={"width": 393, "height": 852})
+    pg = ctx.new_page(); pg.add_init_script(MOCK.replace("linkOpen:", "linkGetFrom:k=>k==='app.safekeeping'?JSON.stringify({ok:false,why:'old',peer:'Safe Keeping'}):JSON.stringify(window.__in),linkOpen:")); errors = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.goto(PAGE + "#journey"); pg.wait_for_timeout(2600)
+    ok("S7 Safe Keeping too old: says to update it", "Safe Keeping needs updating" in pg.inner_text("#main") and not errors, errors)
+    ctx.close()
     # an app from before the link (1.0.0): nothing about Golden Nest
     ctx = b.new_context(viewport={"width": 393, "height": 852})
     pg = ctx.new_page(); pg.add_init_script(MOCK.replace("linkPut:", "xlinkPut:").replace("linkGet:", "xlinkGet:")); errors = []

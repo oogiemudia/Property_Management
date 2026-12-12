@@ -29,6 +29,11 @@ final class Link {
     /** SHA-256 of the other app's signing certificate. */
     static final String PEER_CERT = "69c5d9905dbb16cfedd58abff4c44192a46ec5f76fea97f6abb10567a337447a";
     static final String OUT = "link-out.json";
+    /** Safe Keeping, the family's document vault: it may read this app's summary, and this app reads its own. */
+    static final String SK = "Safe Keeping";
+    static final String SK_PKG = "app.safekeeping";
+    static final String SK_AUTHORITY = "app.safekeeping.link";
+    static final String SK_CERT = "f5cf6c0823c3a8334f7050326810f4dc3ef9a52bfeec26c2f8e1cd347a442f79";
 
     /** SHA-256 of an installed app's signing certificate, or null if it isn't installed. */
     @SuppressWarnings("deprecation")
@@ -47,7 +52,7 @@ final class Link {
 
     static boolean installed(Context c) { return certOf(c, PEER_PKG) != null; }
 
-    static boolean trusted(Context c, String pkg) { return PEER_PKG.equals(pkg) && signedBy(c, pkg, PEER_CERT); }
+    static boolean trusted(Context c, String pkg) { return (PEER_PKG.equals(pkg) && signedBy(c, pkg, PEER_CERT)) || (SK_PKG.equals(pkg) && signedBy(c, pkg, SK_CERT)); }
 
     /**
      * Is this app signed with that certificate? Android 9+ answers itself (PackageManager.hasSigningCertificate, which
@@ -101,20 +106,23 @@ final class Link {
     }
 
     /** The other app's summary, as the status JSON in LinkRules.status. Runs a quick call into the other app. */
-    static String read(Context c) {
-        String cert = certOf(c, PEER_PKG);
-        boolean have = cert != null, ok = have && signedBy(c, PEER_PKG, PEER_CERT);
-        if (!ok) return LinkRules.status(PEER, have, false, null, null);
+    static String read(Context c) { return readFrom(c, PEER, PEER_PKG, PEER_AUTHORITY, PEER_CERT); }
+    /** Safe Keeping's summary: what documents are on file, how ready the mortgage pack is, right to live in the UK. */
+    static String readSafe(Context c) { return readFrom(c, SK, SK_PKG, SK_AUTHORITY, SK_CERT); }
+    static String readFrom(Context c, String name, String pkg, String authority, String certWanted) {
+        String cert = certOf(c, pkg);
+        boolean have = cert != null, ok = have && signedBy(c, pkg, certWanted);
+        if (!ok) return LinkRules.status(name, have, false, null, null);
         try {
-            Bundle b = c.getContentResolver().call(Uri.parse("content://" + PEER_AUTHORITY), "get", null, null);
-            if (b == null) return LinkRules.status(PEER, true, true, null, "old");
-            return LinkRules.status(PEER, true, true, b.getString("json"), null);
+            Bundle b = c.getContentResolver().call(Uri.parse("content://" + authority), "get", null, null);
+            if (b == null) return LinkRules.status(name, true, true, null, "old");
+            return LinkRules.status(name, true, true, b.getString("json"), null);
         } catch (SecurityException e) {
-            return LinkRules.status(PEER, true, true, null, "refused");
+            return LinkRules.status(name, true, true, null, "refused");
         } catch (IllegalArgumentException e) {   // "Unknown authority": a version from before the link
-            return LinkRules.status(PEER, true, true, null, "old");
+            return LinkRules.status(name, true, true, null, "old");
         } catch (Exception e) {
-            return LinkRules.status(PEER, true, true, null, "error");
+            return LinkRules.status(name, true, true, null, "error");
         }
     }
 
@@ -122,9 +130,11 @@ final class Link {
         try { return c.getPackageManager().getPackageInfo(PEER_PKG, 0).versionName; } catch (Exception e) { return ""; }
     }
 
-    static boolean open(Context c) {
+    static boolean open(Context c) { return openPkg(c, PEER_PKG); }
+    static boolean openPkg(Context c, String pkg) {
+        if (!PEER_PKG.equals(pkg) && !SK_PKG.equals(pkg)) return false;
         try {
-            android.content.Intent go = c.getPackageManager().getLaunchIntentForPackage(PEER_PKG);
+            android.content.Intent go = c.getPackageManager().getLaunchIntentForPackage(pkg);
             if (go == null) return false;
             c.startActivity(go.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
             return true;

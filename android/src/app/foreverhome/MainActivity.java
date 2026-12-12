@@ -736,6 +736,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String linkGet() { if (!ours() && refuse("linkGet")) return null; return Link.read(MainActivity.this); }
         @JavascriptInterface public String linkPeerVersion() { if (!ours() && refuse("linkPeerVersion")) return null; return Link.peerVersion(MainActivity.this); }
         @JavascriptInterface public boolean linkOpen() { if (!ours() && refuse("linkOpen")) return false; return Link.open(MainActivity.this); }
+        // Safe Keeping, the family's document vault (see Link.java)
+        @JavascriptInterface public String linkGetFrom(String pkg) { if (!ours() && refuse("linkGetFrom")) return null; return Link.SK_PKG.equals(pkg) ? Link.readSafe(MainActivity.this) : Link.read(MainActivity.this); }
+        @JavascriptInterface public boolean linkOpenApp(String pkg) { if (!ours() && refuse("linkOpenApp")) return false; return Link.openPkg(MainActivity.this, pkg); }
 
         // ---------------- other apps and links
         @JavascriptInterface public boolean openUrl(String url) { if (!ours() && refuse("openUrl")) return false;

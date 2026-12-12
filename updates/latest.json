@@ -1,9 +1,9 @@
 {
-  "versionCode": 3,
-  "versionName": "1.1.1",
-  "apk": "https://raw.githubusercontent.com/oogiemudia/Property_Management/main/updates/forever-home-1.1.1.apk",
-  "sha256": "90eb4c39c0f9b9eb889701c0baaa13fcdc1762a9d6870d43da48d6fc912cba1d",
-  "size": 107508,
+  "versionCode": 4,
+  "versionName": "1.2.0",
+  "apk": "https://raw.githubusercontent.com/oogiemudia/Property_Management/main/updates/forever-home-1.2.0.apk",
+  "sha256": "839b8952a27488e56d7c09057eabf56c82a96f9645d7b33f76b51bce6f2037f7",
+  "size": 111604,
   "minSdk": 24,
-  "notes": "Safer: the app only answers its own page, ignores fake reminder requests, keeps your records out of cloud backups, and recovers by itself if the page crashes."
+  "notes": "Links with Safe Keeping: the Journey shows how ready your mortgage documents are and how long your visa has left, and Safe Keeping is told when the pack is needed."
 }
