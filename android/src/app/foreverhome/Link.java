@@ -78,6 +78,14 @@ final class Link {
         return false;
     }
 
+    /** Is the caller (by its Linux user id) Safe Keeping, signed with Safe Keeping's key? */
+    static boolean isSafeKeeping(Context c, int uid) {
+        String[] pkgs = c.getPackageManager().getPackagesForUid(uid);
+        if (pkgs == null) return false;
+        for (String p : pkgs) if (SK_PKG.equals(p) && signedBy(c, p, SK_CERT)) return true;
+        return false;
+    }
+
     /** The page's summary for the other app, kept until the next one replaces it. */
     static synchronized boolean put(Context c, String json, String version) {
         String out = LinkRules.outgoing(json, System.currentTimeMillis(), ME, version);

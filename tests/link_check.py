@@ -84,6 +84,51 @@ with sync_playwright() as p:
     ok("S5 a kept summary still shows after a failed read", "From Safe Keeping" in pg.inner_text("#main"))
     ok("S6 no page errors", not errors, errors)
     ctx.close()
+    # Check a document: Forever Home reads it (Claude mocked) and checks it, then seals it with Safe Keeping's key
+    import subprocess, tempfile
+    HELP = os.path.join(HERE, "sk_seal_helper.js")
+    keys = json.loads(subprocess.check_output(["node", HELP, "keys"]))
+    SAFE2 = json.loads(json.dumps(SAFE)); SAFE2["data"]["inbox"] = {"id": keys["id"], "pub": keys["pub"]}
+    SAFE2["data"]["verify"] = [{"ref": "d1", "kind": "payslip", "title": "Payslip Nov", "pay": {"payDate": "2026-11-28", "net": 2010.5}, "date": "2026-11-28"},
+                               {"ref": "d2", "kind": "passport", "title": "Passport", "expires": "2027-01-15"}, {"ref": "d3", "kind": "p60", "title": "P60"}]
+    CLAUDE = """window.__asked = []; window.claude = {use: async n => n === 'sample' ? Object.assign(async (p, o) => { window.__asked.push({p, images: (o && o.images || []).length}); return {text: JSON.stringify(window.__reading)}; }, {limits: async () => ({images: {maxCount: 4}})}) : null};
+window.__reading = {kind: 'statement', title: 'Northern Bank statement, November 2026', issuer: 'Northern Bank', person: 'Sam', from: '2026-11-01', to: '2026-11-30', statement: {bank: 'Northern Bank', accountType: 'current', last4: '1234', opening: 100, closing: 812.34}, unusual: null};
+window.__sk_out = {}; window.__sk_list = [];"""
+    SKOUT = "skOutBegin:j=>{const it=JSON.parse(j);window.__sk_out[it.id]={item:it,parts:[]};return it.id;},skOutPart:(h,b)=>{window.__sk_out[h].parts.push(b);return true;},skOutEnd:h=>{window.__sk_list.push(window.__sk_out[h].item);return true;},skOutList:()=>JSON.stringify(window.__sk_list),"
+    ctx = b.new_context(viewport={"width": 393, "height": 852}, device_scale_factor=2)
+    pg = ctx.new_page(); pg.add_init_script(CLAUDE + MOCK.replace("linkOpen:", SKOUT + "linkGetFrom:k=>k==='app.safekeeping'?JSON.stringify(window.__sk):JSON.stringify(window.__in),linkOpenApp:k=>true,linkOpen:")
+      + "window.__sk=%s; window.__sk.data.at=Date.now()-3600e3;" % json.dumps(SAFE2)); errors = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.goto(PAGE + "#journey"); pg.wait_for_timeout(2600)
+    ok("D1 the journey offers Check a document, going on to Safe Keeping", pg.locator("#docCheck").count() == 1 and "Then to Safe Keeping" in pg.inner_text("#docCheck"))
+    pdf = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n" + bytes(range(256)) * 40
+    pg.set_input_files("#docPick", files=[{"name": "Statement Nov.pdf", "mimeType": "image/png", "buffer": pdf}])
+    pg.wait_for_function("document.querySelector('#docCheck') && /Northern Bank statement/.test(document.querySelector('#docCheck').innerText)", timeout=15000)
+    txt = pg.inner_text("#docCheck")
+    ok("D2 Claude read it on his account and Forever Home judged it", pg.evaluate("window.__asked.length") == 1 and "recent enough for a lender" in txt, txt[:300].replace("\n", " "))
+    out = pg.evaluate("window.__sk_out"); items = list(out.values())
+    ok("D3 the phone app got ciphertext only (no name, no figures)", len(items) == 1 and "Northern" not in json.dumps(items) and "Statement Nov" not in json.dumps(items) and "812" not in json.dumps(items))
+    tf = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False); json.dump(items[0]["parts"], tf); tf.close()
+    opened = json.loads(subprocess.check_output(["node", HELP, "open", json.dumps(keys["priv"]), json.dumps(items[0]["item"]), tf.name]))
+    import hashlib
+    ok("D4 Safe Keeping's key opens it: the same file, with Forever Home's check and fingerprint", opened.get("size") == len(pdf) and opened.get("sha") == hashlib.sha256(pdf).hexdigest() and opened["meta"]["from"] == "foreverhome" and opened["meta"]["check"]["ok"] is True and opened["meta"]["check"]["sha"] == opened["sha"] and opened["meta"]["check"]["facts"]["acct"]["closing"] == 812.34, json.dumps(opened)[:300])
+    ok("D5 it says it's waiting for Safe Keeping", "waiting" in pg.inner_text("#docCheck") or "collects it next time" in pg.inner_text("#docCheck"))
+    pg.locator("#docCheck").screenshot(path=SHOTS + "/journey-check-a-document.png")
+    # Safe Keeping collects it: the phone app no longer lists it
+    pg.evaluate("() => { window.__sk_list = []; }")
+    pg.evaluate("location.hash='home'"); pg.wait_for_timeout(300); pg.evaluate("window.__ev.push({t:'resume'})"); pg.wait_for_timeout(900); pg.evaluate("location.hash='journey'"); pg.wait_for_timeout(500)
+    ok("D6 once Safe Keeping collects it, it says so", "In Safe Keeping now" in pg.inner_text("#docCheck"), pg.inner_text("#docCheck")[-200:])
+    # an odd-looking document is flagged, whatever the dates say
+    pg.evaluate("() => { window.__reading.unusual = 'The closing balance looks typed over'; }")
+    pg.set_input_files("#docPick", files=[{"name": "odd.png", "mimeType": "image/png", "buffer": pdf}])
+    pg.wait_for_function("/typed over/.test(document.querySelector('#docCheck').innerText)", timeout=15000)
+    ok("D7 something odd Claude noticed makes it a No", pg.locator("#docCheck .flag.red", has_text="typed over").count() == 1)
+    pg.wait_for_timeout(1600)
+    last = pg.evaluate("window.__out[window.__out.length-1]") or {}
+    cks = {c["ref"]: c for c in last.get("checks", [])}
+    ok("D8 its second check of Safe Keeping's documents goes back to Safe Keeping", cks.get("d1", {}).get("ok") is True and cks.get("d2", {}).get("ok") is False and "d3" not in cks, json.dumps(last.get("checks"))[:300])
+    ok("D9 no page errors", not errors, errors)
+    ctx.close()
     # Safe Keeping too old to link, nothing kept: the journey says to update it
     ctx = b.new_context(viewport={"width": 393, "height": 852})
     pg = ctx.new_page(); pg.add_init_script(MOCK.replace("linkOpen:", "linkGetFrom:k=>k==='app.safekeeping'?JSON.stringify({ok:false,why:'old',peer:'Safe Keeping'}):JSON.stringify(window.__in),linkOpen:")); errors = []

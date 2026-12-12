@@ -8,18 +8,28 @@ import android.os.Binder;
 import android.os.Bundle;
 
 /**
- * Hands this app's summary to the family's other app, and to nothing else: every call checks the caller is that
- * app and is signed with its key (Link.callerOk). There is nothing to write, query or delete here.
+ * Hands this app's summary to the family's other apps, and to nothing else: every call checks the caller is one of
+ * them and is signed with its key (Link.callerOk). Safe Keeping alone may also collect the documents sealed for it
+ * (SkOutbox). There is nothing to write, query or delete here.
  */
 public class LinkProvider extends ContentProvider {
     @Override public boolean onCreate() { return true; }
 
     @Override
     public Bundle call(String method, String arg, Bundle extras) {
-        if (!"get".equals(method)) return null;
-        if (!Link.callerOk(getContext(), Binder.getCallingUid())) throw new SecurityException("Not the family's other app");
+        if ("get".equals(method)) {
+            if (!Link.callerOk(getContext(), Binder.getCallingUid())) throw new SecurityException("Not the family's other app");
+            Bundle out = new Bundle();
+            out.putString("json", Link.mine(getContext()));
+            return out;
+        }
+        // documents sealed for Safe Keeping: only Safe Keeping, signed with its key, may collect them (they're ciphertext anyway)
+        if (!"drops".equals(method) && !"dropPart".equals(method) && !"dropDone".equals(method)) return null;
+        if (!Link.isSafeKeeping(getContext(), Binder.getCallingUid())) throw new SecurityException("Not Safe Keeping");
         Bundle out = new Bundle();
-        out.putString("json", Link.mine(getContext()));
+        if ("drops".equals(method)) out.putString("json", SkOutbox.list(getContext()));
+        else if ("dropPart".equals(method)) { byte[] b = SkOutbox.piece(getContext(), arg); if (b == null) return null; out.putByteArray("d", b); }
+        else out.putString("ok", SkOutbox.done(getContext(), arg) ? "ok" : "gone");
         return out;
     }
 

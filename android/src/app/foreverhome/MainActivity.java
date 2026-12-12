@@ -738,6 +738,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean linkOpen() { if (!ours() && refuse("linkOpen")) return false; return Link.open(MainActivity.this); }
         // Safe Keeping, the family's document vault (see Link.java)
         @JavascriptInterface public String linkGetFrom(String pkg) { if (!ours() && refuse("linkGetFrom")) return null; return Link.SK_PKG.equals(pkg) ? Link.readSafe(MainActivity.this) : Link.read(MainActivity.this); }
+        // documents sealed for Safe Keeping (see SkOutbox): the page hands over ciphertext only
+        @JavascriptInterface public String skOutBegin(String item) { if (!ours() && refuse("skOutBegin")) return null; return SkOutbox.begin(MainActivity.this, item); }
+        @JavascriptInterface public boolean skOutPart(String h, String b64) { if (!ours() && refuse("skOutPart")) return false; return SkOutbox.part(MainActivity.this, h, b64); }
+        @JavascriptInterface public boolean skOutEnd(String h) { if (!ours() && refuse("skOutEnd")) return false; return SkOutbox.end(MainActivity.this, h); }
+        @JavascriptInterface public String skOutList() { if (!ours() && refuse("skOutList")) return null; return SkOutbox.waiting(MainActivity.this); }
+        @JavascriptInterface public boolean skOutCancel(String id) { if (!ours() && refuse("skOutCancel")) return false; return SkOutbox.cancel(MainActivity.this, id); }
         @JavascriptInterface public boolean linkOpenApp(String pkg) { if (!ours() && refuse("linkOpenApp")) return false; return Link.openPkg(MainActivity.this, pkg); }
 
         // ---------------- other apps and links

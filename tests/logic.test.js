@@ -134,5 +134,22 @@ const ac = L.alertCount([{code: "M43"}, {code: "M32"}], {M43: {rm: "2026-12-10",
 ok(ac.total === 6 && ac.done === 2, "alerts counted per area and portal: " + JSON.stringify(ac));
 ok(L.alertCount([], {}).total === 0 && L.alertCount(null, null).done === 0, "no areas: nothing to count");
 
+
+// Forever Home's own check of a document (the second check, beside Safe Keeping's)
+{
+  const T = "2026-12-12";
+  ok(L.fhCheck({kind: "payslip", pay: {payDate: "2026-11-28"}}, T, "now").ok === true, "a payslip from last month is recent enough now");
+  const late = L.fhCheck({kind: "payslip", pay: {payDate: "2026-11-28"}}, T, "2027-02-01");
+  ok(late.ok === false && /will be 65 days old by 1 Feb 2027/.test(late.title), "the same payslip is too old by the time the pack is needed (in 7 weeks)");
+  const far = L.fhCheck({kind: "payslip", pay: {payDate: "2026-11-28"}}, T, "2028-06-01");
+  ok(far.ok === true && /today/.test(far.title) && /nearer 1 Jun 2028/.test(far.why[0]), "with the pack years away: fine today, newer ones needed nearer the time");
+  ok(L.fhCheck({kind: "statement", to: "2026-09-30"}, T, "").ok === false && L.fhCheck({kind: "statement", to: "2026-11-30"}, T, "").ok === true, "statements: the last month");
+  ok(L.fhCheck({kind: "savings", to: "2026-10-01"}, T, "").ok === true, "a savings statement from the last 3 months shows the deposit");
+  ok(L.fhCheck({kind: "passport", expires: "2027-01-31"}, T, "").ok === false && L.fhCheck({kind: "passport", expires: "2030-01-01"}, T, "2027-06-01").ok === true, "ID must stay in date until you complete");
+  ok(L.fhCheck({kind: "passport"}, T, "").ok === null, "ID with no expiry read: no verdict");
+  ok(L.fhCheck({kind: "aip", expires: "2027-01-10"}, T, "now").ok === true && L.fhCheck({kind: "aip", expires: "2026-12-01"}, T, "now").ok === false, "an agreement in principle must be in date");
+  ok(L.fhCheck({kind: "p60"}, T, "").ok === null && L.fhCheck({kind: "evisa"}, T, "").ok === null && L.fhCheck(null, T, "").ok === null, "kinds it doesn't judge get no verdict");
+  ok(L.fhCheck({kind: "payslip"}, T, "").ok === false, "a payslip with no date read can't pass");
+}
 console.log(`logic: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
