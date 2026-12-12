@@ -151,5 +151,17 @@ ok(L.alertCount([], {}).total === 0 && L.alertCount(null, null).done === 0, "no 
   ok(L.fhCheck({kind: "p60"}, T, "").ok === null && L.fhCheck({kind: "evisa"}, T, "").ok === null && L.fhCheck(null, T, "").ok === null, "kinds it doesn't judge get no verdict");
   ok(L.fhCheck({kind: "payslip"}, T, "").ok === false, "a payslip with no date read can't pass");
 }
+
+// every job says how (1.5): guides by key or by an older job's title; Claude's steps for his own jobs are plain and short
+{
+  ok(L.guideFor({title: "Set up Rightmove, Zoopla and OnTheMarket alerts for your areas"}).key === "alerts", "an older alerts job (no key) gets its guide from its title");
+  ok(L.guideFor({title: "Check your credit file (Experian, Equifax, TransUnion)"}).key === "credit" && L.guideFor({title: "Book a mortgage broker for an agreement in principle"}).key === "broker", "older jobs match by title");
+  ok(L.guideFor({title: "Pay into your LISA this month"}).key === "lisa" && L.guideFor({title: "Save this month's home money"}).key === "save" && L.guideFor({title: "No BNPL and no new credit before the mortgage"}).key === "nocredit", "every starter job has a guide");
+  ok(L.guideFor({title: "Phone the agent", guide: "broker"}).key === "broker" && L.guideFor({title: "Ask the broker about my security job"}).key === "broker", "a guide key wins; a job about the broker gets the broker guide");
+  ok(L.guideFor({title: "Register to vote at our address"}) === null && L.guideFor({title: "Alert the neighbours"}) === null, "his own jobs get no guess (Claude can write steps)");
+  ok(Object.values(L.GUIDES).every(g => g.steps.length >= 3 && g.why && g.done && (g.links || []).every(([, u]) => /^https:\/\//.test(u))), "each guide has why, 3+ steps, when it's done, and https links only");
+  const h = L.cleanHow({why: "x", steps: ["a", " ", "b".repeat(400), 5, "c", "d", "e", "f", "g", "h", "i"], where: "GOV.UK"});
+  ok(h.steps.length === 8 && h.steps[1].length === 300 && h.where === "GOV.UK" && L.cleanHow({steps: []}) === null && L.cleanHow(null) === null, "Claude's steps: up to 8, trimmed, none means none");
+}
 console.log(`logic: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

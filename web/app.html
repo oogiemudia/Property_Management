@@ -195,6 +195,17 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.55)}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion: reduce){.spin{animation:none}}
 @media (max-width:420px){.tabs a{font-size:10px}.part,.wbar{grid-template-columns:7em minmax(0,1fr) 2.6em}.wbar{grid-template-columns:7em minmax(0,1fr)}}
+.step details.how{margin:4px 0}
+.step details.how>summary,.job details.how>summary{cursor:pointer;color:var(--accent-text);font-weight:600;font-size:14px;list-style:none;padding:4px 0}
+.step details.how>summary::after{content:" ›"}
+.step details.how[open]>summary::after{content:" ⌄"}
+.job details.how{border-top:1px solid var(--line, #e5e5e5);padding-top:6px}
+.job details.how>summary{cursor:pointer;color:var(--accent-text);font-weight:600;font-size:14px;list-style:none;padding:4px 0}
+.job details.how>summary::after{content:" ›"}
+.job details.how[open]>summary::after{content:" ⌄"}
+.howbody{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+ol.howsteps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.portalhow{border:1px solid var(--line, #e5e5e5);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
 </style>
 </head>
 <body>
@@ -246,7 +257,7 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.55)}
 /* =============================================================== LOGIC-START
    Pure functions, no page access: tested in Node by tests/logic.test.js. */
 const L = {};
-L.PAGE_VERSION = "1.4.0+2026-12-12";
+L.PAGE_VERSION = "1.5.0+2026-12-12";
 
 L.money = n => (n == null || !isFinite(n)) ? "—" : "£" + Math.round(n).toLocaleString("en-GB");
 L.pounds = n => (n == null || !isFinite(n)) ? "—" : "£" + (+n).toLocaleString("en-GB", {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -509,6 +520,75 @@ L.fhCheck = (f, today, packBy) => {
     default: return skip("Forever Home checks payslips, statements, ID, proof of address and mortgage papers");
   }
 };
+/* How to do each job: what it's for, the steps in order, where it's done (a screen here, another app of his, or an official
+   site) and when it counts as done. Jobs carry a guide key from 1.5; older jobs are matched by their title. Links are the
+   services' own sites (checked 12 Dec 2026). */
+L.GUIDES = {
+  alerts: {match: /alert/i, also: /rightmove|zoopla|onthemarket/i,
+    why: "New homes go to people with alerts first. With instant alerts you hear about a house the minute it's listed, before most buyers.",
+    steps: ["Tap “Set up alerts now” below. It opens Find homes, with a button for each portal under each of your areas.",
+      "Tap Rightmove under your first area. Sign in, or create a free My Rightmove account if you don't have one.",
+      "On the results, tap “Create alert”, choose “Instantly”, then tap “Create Alert”.",
+      "Come back to Forever Home: it asks whether you saved it. Tap “Yes, saved” (or tick “Alert saved” next to Rightmove).",
+      "Do the same for Zoopla: sign in, tap “Create email alert”, set how often, then “Save your search and alert”.",
+      "And for OnTheMarket: sign in or register, then use “Create alert” on the results and choose instant.",
+      "Repeat for each area. When every alert is ticked, Forever Home offers to tick this job off for you."],
+    go: {view: "find", label: "Set up alerts now"}, done: "Every area has an alert on all three portals."},
+  credit: {match: /credit (file|report)/i,
+    why: "Lenders read your credit files before lending. A wrong address, an account that isn't yours or a missed payment is far easier to fix now than mid-application. Checking your own file never lowers your score.",
+    steps: ["Experian: open the Experian app (or experian.co.uk) and sign in to the free account.",
+      "Equifax: sign in to ClearScore, which shows your Equifax report free.",
+      "TransUnion: sign in to Credit Karma, which shows your TransUnion report free.",
+      "On each one check: your name and addresses, that every account is yours, no missed payments you didn't expect, and nobody linked to you unless you share credit with them.",
+      "Check you're on the electoral register at your address: lenders use it to confirm who you are.",
+      "If something's wrong, use the agency's own “dispute” or “raise a query” option, then tick this job."],
+    links: [["Experian", "https://www.experian.co.uk/"], ["ClearScore (Equifax)", "https://www.clearscore.com/"], ["Credit Karma (TransUnion)", "https://www.creditkarma.co.uk/"], ["Register to vote", "https://www.gov.uk/register-to-vote"]],
+    done: "All three checked, and anything wrong disputed."},
+  nocredit: {match: /no bnpl|no new credit/i,
+    why: "Each credit application shows on your file, and Buy Now Pay Later or new borrowing cuts what lenders will offer. Keep your file clean until you have the keys.",
+    steps: ["Don't apply for loans, credit cards, store cards, car finance or a phone on credit.",
+      "At checkouts, don't pick Klarna, Clearpay, PayPal Pay in 3 or any “pay later” option: pay in full.",
+      "Pay every bill and plan you already have on time.",
+      "At the end of the month, if you kept to it, tick this job. It comes back next month."],
+    done: "A month with no new credit and nothing missed."},
+  lisa: {match: /lisa/i,
+    why: "The government adds 25% to what you pay into your Lifetime ISA: up to £1,000 a tax year on £4,000. Money paid in by 5 April counts for the current tax year.",
+    steps: ["See how much to pay this month on Money (LISA each month), or on Golden Nest's Plan.",
+      "Open your LISA provider's app or website and sign in.",
+      "Choose “Add money” (or “Top up” or “Pay in”), enter the amount, and pay from your current account.",
+      "Tick this job once the payment shows in your LISA."],
+    go: {view: "money", label: "Open Money"}, app: "goldennest", done: "This month's payment shows in your LISA."},
+  save: {match: /home money|save this month/i,
+    why: "Your “ready to buy by” date assumes this money goes aside every month. Skipping a month moves the date later.",
+    steps: ["See this month's amount on Money (Monthly savings) or on Golden Nest's Plan (house savings).",
+      "Open your banking app and move that amount into your house savings account.",
+      "If you use Golden Nest, record the transfer there too, so both apps agree.",
+      "Tick this job."],
+    go: {view: "money", label: "Open Money"}, app: "goldennest", done: "The money is in your house savings account."},
+  broker: {match: /broker|agreement in principle|\baip\b/i,
+    why: "An agreement in principle (AIP) shows agents and sellers you can borrow enough, so your offers are taken seriously. A broker compares many lenders and knows which accept two jobs and car finance.",
+    steps: ["Find a broker: ask family or friends who they used, or search for “whole-of-market mortgage broker”. Check the firm on the FCA register.",
+      "On the first call ask: are you whole-of-market? What's your fee? Do you count both my jobs? How is my car finance counted? Do your lenders accept a Lifetime ISA deposit?",
+      "Have ready (Safe Keeping's mortgage pack holds them): 3 months of payslips and bank statements, photo ID, proof of address, and your deposit.",
+      "Let the broker get the AIP (usually a soft credit check, which doesn't affect your score). Save the certificate in Safe Keeping.",
+      "Tick this job, and mark “Agreement in principle” done on the Journey."],
+    links: [["FCA register", "https://register.fca.org.uk/"], ["MoneyHelper: shop around or get advice", "https://www.moneyhelper.org.uk/en/homes/buying-a-home/choosing-a-mortgage-shop-around-or-get-advice"], ["FCA: mortgage advice", "https://www.fca.org.uk/consumers/mortgage-advice"]],
+    go: {view: "journey", label: "Open the Journey"}, app: "safekeeping", done: "You have an AIP certificate."}
+};
+L.guideFor = t => {
+  if (!t) return null;
+  if (t.guide && L.GUIDES[t.guide]) return Object.assign({key: t.guide}, L.GUIDES[t.guide]);
+  const title = String(t.title || "");
+  for (const [k, g] of Object.entries(L.GUIDES)) if (g.match.test(title) && (!g.also || g.also.test(title))) return Object.assign({key: k}, g);
+  return null;
+};
+/* Claude's steps for a job he wrote himself: plain text only, at most 8 steps */
+L.cleanHow = x => {
+  x = x && typeof x === "object" ? x : {};
+  const steps = (Array.isArray(x.steps) ? x.steps : []).map(v => String(v == null ? "" : v).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 300)).filter(Boolean).slice(0, 8);
+  return steps.length ? {why: String(x.why || "").slice(0, 300), steps, where: String(x.where || "").slice(0, 200), at: Date.now()} : null;
+};
+
 /* =============================================================== LOGIC-END */
 if (typeof module !== "undefined" && module.exports) { module.exports = L; }
 else {
@@ -527,16 +607,16 @@ const AREAS = [
 ];
 
 const STEPS = [
-  {id: "ready", t: "Get mortgage-ready", d: "Clean credit file, BNPL stopped, no new credit, 3–6 months of tidy bank statements and payslips. Lenders read about 6 months of statements.", money: "Nothing yet"},
-  {id: "aip", t: "Agreement in principle", d: "A broker or lender's early estimate of what you can borrow. Usually a soft credit check; lasts 30–90 days. Ask how car finance and your second job are counted.", money: "Usually free"},
-  {id: "view", t: "View homes", d: "Check tenure on every listing, look up the street's sold prices, view at different times, use the viewing checklist.", money: "Nothing"},
-  {id: "offer", t: "Make an offer", d: "Offer \"subject to contract\" and subject to survey. Nothing is binding in England until exchange.", money: "Nothing"},
-  {id: "solicitor", t: "Instruct a solicitor", d: "Conveyancing is the longest stage, often 8–16 weeks. Ask before instructing whether they'll use your LISA at exchange.", money: "Legal fees (part up front)"},
-  {id: "mortgage", t: "Full mortgage application", d: "Hard credit check and the lender's valuation. The lender checks your whole deposit now.", money: "Valuation fee if charged; proof of full deposit"},
-  {id: "searches", t: "Searches", d: "Local authority, water and drainage, environmental, and a coal mining report (CON29M) in mining areas like Hyndburn.", money: "Search fees, paid up front"},
-  {id: "survey", t: "Level 3 survey", d: "For an older terrace or anything pre-1919. If it finds problems: renegotiate, ask for repairs, or walk away.", money: "About £750–£1,000 for a £100k–£250k home"},
-  {id: "exchange", t: "Exchange contracts", d: "Now it's binding. Buildings insurance must start today. LISA money can be used, then completion must follow within 90 days.", money: "Exchange deposit (often agreed below 10%)"},
-  {id: "complete", t: "Completion: the keys", d: "Money moves, you become the owner. First-time buyers pay no stamp duty up to £300,000.", money: "Rest of the deposit, legal fees, moving"}
+  {id: "ready", t: "Get mortgage-ready", d: "Clean credit file, BNPL stopped, no new credit, 3–6 months of tidy bank statements and payslips. Lenders read about 6 months of statements.", money: "Nothing yet", how: ["Check your three credit reports and fix anything wrong (the job “Check your credit file” shows how).", "Stop Buy Now Pay Later and don't apply for new credit.", "Keep your bank accounts tidy for the 3–6 months before you apply: nothing missed, no gambling, no big transfers you can't explain.", "Make sure you're on the electoral register at your address.", "Keep your latest payslips and statements in Safe Keeping: its mortgage pack shows what's missing."], links: [["Register to vote", "https://www.gov.uk/register-to-vote"]], app: "safekeeping"},
+  {id: "aip", t: "Agreement in principle", d: "A broker or lender's early estimate of what you can borrow. Usually a soft credit check; lasts 30–90 days. Ask how car finance and your second job are counted.", money: "Usually free", how: ["Find a broker: ask family or friends who they used, or search for a whole-of-market mortgage broker. Check the firm on the FCA register.", "Ask: what's your fee? Do you count both my jobs? How is my car finance counted? Do your lenders accept a Lifetime ISA deposit?", "Send what they ask for: Safe Keeping's mortgage pack has your payslips, statements, ID and proof of address.", "Let them get the agreement in principle (usually a soft credit check). Save the certificate in Safe Keeping."], links: [["FCA register", "https://register.fca.org.uk/"], ["MoneyHelper: shop around or get advice", "https://www.moneyhelper.org.uk/en/homes/buying-a-home/choosing-a-mortgage-shop-around-or-get-advice"]], app: "safekeeping"},
+  {id: "view", t: "View homes", d: "Check tenure on every listing, look up the street's sold prices, view at different times, use the viewing checklist.", money: "Nothing", how: ["When an alert brings a likely home, share the listing to Forever Home: it checks freehold, bedrooms and price.", "Book a viewing with the agent named on the listing: call them, or use the portal's contact or viewing button.", "Before you go, look up what houses in the street sold for (GOV.UK sold prices).", "Open the home in Homes and take its viewing checklist; ask every question on it.", "Go back a second time, at a different time of day, before you offer."], links: [["Sold prices (GOV.UK)", "https://www.gov.uk/search-house-prices"]], go: {view: "find", label: "Find homes"}},
+  {id: "offer", t: "Make an offer", d: "Offer \"subject to contract\" and subject to survey. Nothing is binding in England until exchange.", money: "Nothing", how: ["Call the agent with your offer and say it's “subject to contract and survey”.", "Tell them you're a first-time buyer with no chain and an agreement in principle; send it if they ask.", "Expect the agent to ask for ID and proof of your deposit: these are standard money-laundering checks.", "Ask for the acceptance in writing, and ask them to take the house off the market.", "Mark the home “Offer made” in Homes."], go: {view: "homes", label: "Open Homes"}},
+  {id: "solicitor", t: "Instruct a solicitor", d: "Conveyancing is the longest stage, often 8–16 weeks. Ask before instructing whether they'll use your LISA at exchange.", money: "Legal fees (part up front)", how: ["Get 2 or 3 conveyancing quotes from solicitors or licensed conveyancers.", "Ask each: can you handle a Lifetime ISA withdrawal? Are you on my lender's panel? What's the total, including searches?", "Check a solicitor on the SRA register (licensed conveyancers are regulated by the CLC).", "Instruct one: sign the client care letter, send your ID, and pay the money for searches.", "From now on, phone them on a number you already have before sending any money."], links: [["SRA solicitors register", "https://www.sra.org.uk/consumers/register/"], ["LISA: buying your first home (GOV.UK)", "https://www.gov.uk/lifetime-isa/withdrawing-money-from-your-lifetime-isa"]]},
+  {id: "mortgage", t: "Full mortgage application", d: "Hard credit check and the lender's valuation. The lender checks your whole deposit now.", money: "Valuation fee if charged; proof of full deposit", how: ["Tell your broker the offer is accepted; they send the full application.", "Send what they ask for: Safe Keeping's mortgage pack has payslips, statements, ID and proof of deposit.", "The lender values the house, then sends a mortgage offer to you and your solicitor.", "Don't take any new credit or change jobs until you have the keys."], app: "safekeeping"},
+  {id: "searches", t: "Searches", d: "Local authority, water and drainage, environmental, and a coal mining report (CON29M) in mining areas like Hyndburn.", money: "Search fees, paid up front", how: ["Your solicitor orders the searches once you've paid for them; there's nothing else for you to do.", "Ask the solicitor to tell you anything the searches find (planning, roads, flooding, mining).", "Read the report they send you and ask about anything you don't understand."]},
+  {id: "survey", t: "Level 3 survey", d: "For an older terrace or anything pre-1919. If it finds problems: renegotiate, ask for repairs, or walk away.", money: "About £750–£1,000 for a £100k–£250k home", how: ["Book a RICS surveyor for a Level 3 survey (building survey) if the house is older.", "Read the report's most urgent items (condition rating 3) first.", "If it finds problems: get repair quotes, then renegotiate the price, ask the seller to fix them, or walk away."]},
+  {id: "exchange", t: "Exchange contracts", d: "Now it's binding. Buildings insurance must start today. LISA money can be used, then completion must follow within 90 days.", money: "Exchange deposit (often agreed below 10%)", how: ["Arrange buildings insurance to start on exchange day (the lender requires it).", "Agree the completion date with your solicitor.", "Your solicitor asks your LISA provider for the money; the purchase must complete within 90 days of the withdrawal.", "Before sending the deposit, phone the solicitor on a number you know. Never use bank details from an email alone."], links: [["LISA: buying your first home (GOV.UK)", "https://www.gov.uk/lifetime-isa/withdrawing-money-from-your-lifetime-isa"]]},
+  {id: "complete", t: "Completion: the keys", d: "Money moves, you become the owner. First-time buyers pay no stamp duty up to £300,000.", money: "Rest of the deposit, legal fees, moving", how: ["Your solicitor sends the money; the agent gives you the keys once the seller's solicitor confirms it has arrived.", "On the day, take meter readings and photos, then tell council tax, energy, water and broadband suppliers.", "Your solicitor registers you as the owner with HM Land Registry."]}
 ];
 
 const CHECKLIST = ["Damp: stains, tide marks, musty smell, bubbling paint", "Roof, chimney, gutters and downpipes from the street", "Cracks in walls; doors that stick; sloping floors",
@@ -545,12 +625,12 @@ const CHECKLIST = ["Damp: stains, tide marks, musty smell, bubbling paint", "Roo
   "Noise: road, rail, neighbours", "Ask: freehold? Any chief rent or estate charge?", "Ask: how long on the market? Why selling?", "Ask: chain, and when they could move"];
 
 const SUGGESTED = [
-  {title: "Pay into your LISA this month", every: "m", days: 0},
-  {title: "Check your credit file (Experian, Equifax, TransUnion)", every: "q", days: 2},
-  {title: "No BNPL and no new credit before the mortgage", every: "m", days: 5},
-  {title: "Save this month's home money", every: "m", days: 1},
-  {title: "Book a mortgage broker for an agreement in principle", every: "", days: 60},
-  {title: "Set up Rightmove, Zoopla and OnTheMarket alerts for your areas", every: "", days: 3}
+  {title: "Pay into your LISA this month", every: "m", days: 0, guide: "lisa"},
+  {title: "Check your credit file (Experian, Equifax, TransUnion)", every: "q", days: 2, guide: "credit"},
+  {title: "No BNPL and no new credit before the mortgage", every: "m", days: 5, guide: "nocredit"},
+  {title: "Save this month's home money", every: "m", days: 1, guide: "save"},
+  {title: "Book a mortgage broker for an agreement in principle", every: "", days: 60, guide: "broker"},
+  {title: "Set up Rightmove, Zoopla and OnTheMarket alerts for your areas", every: "", days: 3, guide: "alerts"}
 ];
 
 const DEFAULTS = {
@@ -913,12 +993,68 @@ function vHome() {
   </section>`;
 }
 
+/* a job: what, when, and (1.5) how to do it, with a button to the place it's done */
+let openJob = null, howBusy = null;
+const APP_NAMES = {goldennest: "Golden Nest", safekeeping: "Safe Keeping"};
+const canOpenApp = () => HAS_APP && typeof window.HomeApp.linkOpenApp === "function";
 function taskRow(t) {
   const late = t.due && t.due < L.today() ? L.daysBetween(t.due, L.today()) : 0;
-  return `<div class="card" style="flex-direction:row;align-items:center;gap:12px;padding:10px 12px">
-    <button class="iconbtn" data-tick="${esc(t.id)}" aria-label="Done: ${esc(t.title)}"><svg class="ic"><use href="#i-check"/></svg></button>
-    <div class="grow"><b style="font-weight:700">${esc(t.title)}</b><div class="small muted">${t.due ? (late ? `<span style="color:var(--crit)">${late} day${late === 1 ? "" : "s"} late</span>` : t.due === L.today() ? "Due today" : "Due " + new Date(t.due + "T12:00").toLocaleDateString("en-GB", {day: "numeric", month: "short"})) : "No date"}${t.every ? " · repeats " + ({w: "weekly", m: "monthly", q: "every 3 months"}[t.every] || "") : ""}</div></div>
+  const g = L.guideFor(t);
+  return `<div class="card job" style="gap:6px;padding:10px 12px">
+    <div class="row" style="align-items:center;gap:12px;flex-wrap:nowrap">
+      <button class="iconbtn" data-tick="${esc(t.id)}" aria-label="Done: ${esc(t.title)}"><svg class="ic"><use href="#i-check"/></svg></button>
+      <div class="grow"><b style="font-weight:700">${esc(t.title)}</b><div class="small muted">${t.due ? (late ? `<span style="color:var(--crit)">${late} day${late === 1 ? "" : "s"} late</span>` : t.due === L.today() ? "Due today" : "Due " + new Date(t.due + "T12:00").toLocaleDateString("en-GB", {day: "numeric", month: "short"})) : "No date"}${t.every ? " · repeats " + ({w: "weekly", m: "monthly", q: "every 3 months"}[t.every] || "") : ""}</div></div>
+    </div>
+    <details class="how" data-job="${esc(t.id)}"${openJob === t.id ? " open" : ""}><summary>${g || t.how ? "How to do it" : "How do I do this?"}</summary>${jobGuide(t, g)}</details>
   </div>`;
+}
+function guideButtons(g) {
+  return `<div class="row" style="flex-wrap:wrap;gap:8px">
+    ${g.go ? `<button class="btn small primary" data-go="${esc(g.go.view)}">${esc(g.go.label)}</button>` : ""}
+    ${g.app && canOpenApp() ? `<button class="btn small" data-openapp="${esc(g.app)}">Open ${esc(APP_NAMES[g.app] || "the app")}</button>` : ""}
+    ${(g.links || []).map(([l, u]) => `<button class="btn small quiet" data-url="${esc(u)}"><svg class="ic"><use href="#i-link"/></svg>${esc(l)}</button>`).join("")}
+  </div>`;
+}
+function jobGuide(t, g) {
+  const id = esc(t.id);
+  if (g) return `<div class="howbody">
+    ${g.why ? `<p class="small">${esc(g.why)}</p>` : ""}
+    <ol class="small howsteps">${g.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol>
+    ${guideButtons(g)}
+    <p class="small muted"><b>Done when:</b> ${esc(g.done)}</p>
+    <button class="btn small" data-tick="${id}" style="align-self:flex-start"><svg class="ic"><use href="#i-check"/></svg>It's done</button></div>`;
+  const h = t.how;
+  if (h && Array.isArray(h.steps)) return `<div class="howbody">
+    ${h.why ? `<p class="small">${esc(h.why)}</p>` : ""}
+    <ol class="small howsteps">${h.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol>
+    ${h.where ? `<p class="small"><b>Where:</b> ${esc(h.where)}</p>` : ""}
+    <p class="hint">Claude wrote these steps for this job. Check anything important on the official site.</p>
+    <div class="row" style="gap:8px"><button class="btn small" data-tick="${id}"><svg class="ic"><use href="#i-check"/></svg>It's done</button><button class="btn small quiet" data-howask="${id}">${howBusy === t.id ? "Asking…" : "Ask again"}</button></div></div>`;
+  return `<div class="howbody"><p class="small">You added this job yourself. Claude can write the steps, and where to do each one.</p>
+    <button class="btn small primary" data-howask="${id}" style="align-self:flex-start"${howBusy === t.id ? " disabled" : ""}>${howBusy === t.id ? "Asking Claude…" : "Ask Claude how"}</button></div>`;
+}
+/* Claude writes the steps for a job he added himself; kept on the job */
+async function askHow(id) {
+  const t = S.tasks.find(x => x.id === id);
+  if (!t || howBusy) return;
+  const sample = await getSample();
+  if (!sample) { toast("Connect to Claude to ask how"); return; }
+  howBusy = id; openJob = id; render();
+  const st = S.state, next = STEPS.find(x => !(st.journey[x.id] || {}).done);
+  const prompt = `A family in Greater Manchester is buying their first home (freehold, ${esc(st.brief.bedsMin)}+ bedrooms; journey stage: ${next ? next.t : "complete"}). They use Forever Home (house hunting: Homes, Find homes with Rightmove/Zoopla/OnTheMarket links, Money, Journey, Jobs), Golden Nest (budget and LISA) and Safe Keeping (their documents) on their phone.
+They added this job to their list and want to know exactly how to do it:
+"${String(t.title).slice(0, 200)}"
+Write the steps a busy person can follow without guessing: 2 to 7 short steps in order, each saying what to tap, who to call or which official UK website or app to use (by name). If the job could mean two things, make the first step say how to decide. No adviser referrals unless the job is about one.
+Answer with ONLY this JSON: {"why": one sentence on why it matters, "steps": ["…"], "where": where it's done (an app, a website or a person)}`;
+  try {
+    const res = await sample(prompt, {modelTier: "default"});
+    const a = res && res.text, i = a ? a.indexOf("{") : -1, j = a ? a.lastIndexOf("}") : -1;
+    const how = i >= 0 && j > i ? L.cleanHow(JSON.parse(a.slice(i, j + 1))) : null;
+    if (!how) throw new Error("no steps");
+    const tt = S.tasks.find(x => x.id === id);
+    if (tt) { tt.how = how; saveTasks(); }
+  } catch (e) { toast("Claude couldn't answer just now. Try again."); }
+  howBusy = null; render();
 }
 function homeRow(h, f) {
   const x = h.x || {};
@@ -972,14 +1108,40 @@ function findCard() {
     <p class="small">${s.places.length ? `${esc(s.places.map(p => p.name).join(", "))} · up to ${L.money(s.maxPrice)} · ${c.done} of ${c.total} alerts saved` : "Let Rightmove, Zoopla and OnTheMarket send you new homes as soon as they're listed."}</p>
   </section>`;
 }
+/* each portal's own steps to save an alert (from their help pages, 12 Dec 2026) */
+const PORTAL_HOW = {
+  rm: ["Sign in, or create a free My Rightmove account (alerts need one).",
+    "Check the results look right: houses, {beds}+ bedrooms, up to {max}, in {code}.",
+    "Tap “Create alert”, choose “Instantly”, then tap “Create Alert”.",
+    "Alerts come by email from autoresponder@rightmove.com: add it to your contacts so they don't go to spam."],
+  zp: ["Sign in, or tap Sign in then Register to make a free account.",
+    "Check the results look right: houses, {beds}+ bedrooms, up to {max}, in {code}.",
+    "Tap “Create email alert”, name it ({name}), set how often, then tap “Save your search and alert”.",
+    "In the Zoopla app you can also turn on phone notifications with the bell on the saved search."],
+  otm: ["Sign in, or register for a free account.",
+    "Check the results look right: houses, {beds}+ bedrooms, up to {max}, in {code}.",
+    "Tap “Create alert” and choose to hear instantly, then save it.",
+    "OnTheMarket says some homes appear there a day or more before Rightmove and Zoopla."]
+};
+let portalHelp = null, pendingAlert = null;
+function portalSteps(k, p, beds, max) {
+  const fill = x => x.replace("{beds}", beds).replace("{max}", L.money(max)).replace("{code}", p.code).replace("{name}", p.name);
+  const name = (L.PORTALS.find(([kk]) => kk === k) || [, ""])[1];
+  return `<div class="portalhow"><b>Save a ${esc(name)} alert for ${esc(p.name)}</b>
+    <ol class="small howsteps">${PORTAL_HOW[k].map(x => `<li>${esc(fill(x))}</li>`).join("")}</ol>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn small primary" data-portalgo="${k}" data-code="${esc(p.code)}"><svg class="ic"><use href="#i-link"/></svg>Open ${esc(name)}</button><button class="btn small quiet" data-portalclose="1">Close</button></div>
+    <p class="hint">When you come back, Forever Home asks whether you saved it.</p></div>`;
+}
 function vFind() {
   const b = S.state.brief, s = searchOf(), max = s.maxPrice, beds = b.bedsMin || 4;
   const c = L.alertCount(s.places, s.alerts), have = new Set(s.places.map(p => p.code));
   const job = S.tasks.find(t => !t.done && /alert/i.test(t.title || "") && /rightmove/i.test(t.title || ""));
   const placeCard = p => {
     const al = s.alerts[p.code] || {};
+    const help = portalHelp && portalHelp.code === p.code ? portalHelp.k : "";
     return `<div class="card">
       <div class="row between"><h3>${esc(p.name)} <span class="muted small">${esc(p.code)}</span></h3><button class="iconbtn" data-delplace="${esc(p.code)}" aria-label="Remove ${esc(p.name)}"><svg class="ic"><use href="#i-x"/></svg></button></div>
+      ${help ? portalSteps(help, p, beds, max) : ""}
       ${L.PORTALS.map(([k, name]) => `<div class="row between"><button class="btn small" data-portal="${k}" data-code="${esc(p.code)}"><svg class="ic"><use href="#i-link"/></svg>${name}</button><label class="toggle small">Alert saved<input type="checkbox" data-alert="${k}" data-code="${esc(p.code)}" ${al[k] ? "checked" : ""}></label></div>`).join("")}
     </div>`;
   };
@@ -988,12 +1150,14 @@ function vFind() {
     <div class="card">
       <h3>Let the portals search for you</h3>
       <ol class="small" style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">
-        <li>Tap a portal under an area. It opens that portal's search for houses with ${esc(beds)}+ bedrooms up to ${L.money(max)}, in the portal's app if you have it.</li>
-        <li>Check the filters, then tap <b>Save search</b> or <b>Create alert</b> and turn on instant alerts. Tick it off here.</li>
+        <li>Tap a portal under an area. Forever Home shows that portal's own steps, then <b>Open</b> takes you to its search for houses with ${esc(beds)}+ bedrooms up to ${L.money(max)} (in its app if you have it).</li>
+        <li>Save the alert there, set to instant. You'll need a free account on each portal the first time.</li>
+        <li>Come back here and tap <b>Yes, saved</b>. Do the same for each portal and area.</li>
         <li>When an alert arrives, share the listing to Forever Home. It's checked against your brief, including freehold.</li>
       </ol>
       ${c.total ? `<div class="bar ${c.done === c.total ? "ok" : ""}"><i style="width:${Math.round(c.done / c.total * 100)}%"></i></div><p class="small muted">${c.done} of ${c.total} alerts saved.</p>` : ""}
     </div>
+    ${pendingAlert && !((s.alerts[pendingAlert.code] || {})[pendingAlert.k]) ? `<div class="notice row between" style="flex-wrap:wrap;gap:8px"><span>Did you save the <b>${esc((L.PORTALS.find(([k]) => k === pendingAlert.k) || [, ""])[1])}</b> alert for <b>${esc(pendingAlert.name)}</b>?</span><span class="row" style="gap:8px"><button class="btn small primary" data-alertyes="1">Yes, saved</button><button class="btn small quiet" data-alertno="1">Not yet</button></span></div>` : ""}
     ${c.total && c.done === c.total && job ? `<div class="notice good row between"><span>Every alert is saved.</span><button class="btn small primary" data-tick="${esc(job.id)}">Tick off the job</button></div>` : ""}
     <div class="card">
       <label class="f">Search up to (£)<input type="number" id="sMax" step="5000" min="0" value="${esc(max)}"></label>
@@ -1118,7 +1282,8 @@ function vJourney() {
     <div class="steps">${STEPS.map((s, i) => { const st = j[s.id] || {}; return `<div class="step ${st.done ? "done" : i === nowIdx ? "now" : ""}">
       <span class="n">${st.done ? "✓" : i + 1}</span>
       <div><div class="row between"><h3>${esc(s.t)}</h3><button class="btn small ${st.done ? "quiet" : ""}" data-step="${s.id}">${st.done ? "Undo" : "Done"}</button></div>
-      <p class="small muted">${esc(s.d)}</p><p class="small"><b>Money:</b> ${esc(s.money)}</p>${s.id === "ready" ? readyFromNest() : ""}
+      <p class="small muted">${esc(s.d)}</p><p class="small"><b>Money:</b> ${esc(s.money)}</p>
+      ${s.how ? `<details class="how"${!st.done && i === nowIdx ? " open" : ""}><summary>How to do it</summary><div class="howbody"><ol class="small howsteps">${s.how.map(x => `<li>${esc(x)}</li>`).join("")}</ol>${guideButtons(s)}</div></details>` : ""}${s.id === "ready" ? readyFromNest() : ""}
       <details><summary>${st.date || st.note ? "Date and notes ✓" : "Add date or notes"}</summary><div class="grid2" style="margin-top:6px"><label class="f">Date<input type="date" data-sdate="${s.id}" value="${esc(st.date || "")}"></label></div><label class="f" style="margin-top:6px">Notes<textarea data-snote="${s.id}" style="min-height:70px">${esc(st.note || "")}</textarea></label></details></div>
     </div>`; }).join("")}</div>
     <p class="hint">From the GOV.UK "Buying a home" guide and your 2 December research. Typical North West purchase: about 5 months from offer to keys.</p>
@@ -1257,6 +1422,10 @@ function bind(m) {
   $$("[data-go]", m).forEach(b => b.onclick = () => go(b.dataset.go));
   $$("[data-open]", m).forEach(b => b.onclick = () => { openId = b.dataset.open; if (view !== "homes") go("homes"); else render(); window.scrollTo(0, 0); });
   $$("[data-tick]", m).forEach(b => b.onclick = () => tick(b.dataset.tick));
+  $$("details[data-job]", m).forEach(d => d.ontoggle = () => { if (d.open) openJob = d.dataset.job; else if (openJob === d.dataset.job) openJob = null; });
+  $$("[data-url]", m).forEach(b => b.onclick = () => openLink(b.dataset.url));
+  $$("[data-openapp]", m).forEach(b => b.onclick = () => { if (!bridge("linkOpenApp", "app." + b.dataset.openapp)) toast((APP_NAMES[b.dataset.openapp] || "That app") + " isn't on this phone"); });
+  $$("[data-howask]", m).forEach(b => b.onclick = () => askHow(b.dataset.howask));
   $$("[data-undo]", m).forEach(b => b.onclick = () => { const t = S.tasks.find(x => x.id === b.dataset.undo); if (t) { t.done = false; delete t.doneAt; saveTasks(); render(); } });
   $$("[data-filter]", m).forEach(b => b.onclick = () => { homesFilter = b.dataset.filter; render(); });
   $$("[data-act]", m).forEach(b => b.onclick = e => act(b.dataset.act, e));
@@ -1271,7 +1440,11 @@ function bind(m) {
     on("hNotes", e => { h.notes = e.target.value; saveHome(h); });
   }
   if (view === "find") {
-    $$("[data-portal]", m).forEach(btn => btn.onclick = () => { const l = L.searchLinks(btn.dataset.code, S.state.brief.bedsMin || 4, searchOf().maxPrice); if (l) openLink(l[btn.dataset.portal]); });
+    $$("[data-portal]", m).forEach(btn => btn.onclick = () => { portalHelp = portalHelp && portalHelp.k === btn.dataset.portal && portalHelp.code === btn.dataset.code ? null : {k: btn.dataset.portal, code: btn.dataset.code}; render(); });
+    $$("[data-portalgo]", m).forEach(btn => btn.onclick = () => { const code = btn.dataset.code, k = btn.dataset.portalgo, l = L.searchLinks(code, S.state.brief.bedsMin || 4, searchOf().maxPrice); const p = searchOf().places.find(x => x.code === code) || {name: code}; if (l) { pendingAlert = {k, code, name: p.name}; portalHelp = null; render(); openLink(l[k]); } });
+    $$("[data-portalclose]", m).forEach(btn => btn.onclick = () => { portalHelp = null; render(); });
+    $$("[data-alertyes]", m).forEach(btn => btn.onclick = () => { if (!pendingAlert) return; const x = ensureSearch(), al = x.alerts[pendingAlert.code] = x.alerts[pendingAlert.code] || {}; al[pendingAlert.k] = L.today(); pendingAlert = null; saveState(); render(); toast("Ticked"); });
+    $$("[data-alertno]", m).forEach(btn => btn.onclick = () => { pendingAlert = null; render(); });
     $$("[data-alert]", m).forEach(c => c.onchange = () => { const x = ensureSearch(), al = x.alerts[c.dataset.code] = x.alerts[c.dataset.code] || {}; if (c.checked) al[c.dataset.alert] = L.today(); else delete al[c.dataset.alert]; saveState(); render(); });
     $$("[data-delplace]", m).forEach(b => b.onclick = () => { const x = ensureSearch(); x.places = x.places.filter(p => p.code !== b.dataset.delplace); delete x.alerts[b.dataset.delplace]; saveState(); render(); });
     $$("[data-addplace]", m).forEach(b => b.onclick = () => addPlace(b.dataset.name, b.dataset.addplace));
@@ -1344,7 +1517,7 @@ async function act(a) {
   else if (a === "addplace") { const n = $("#pName"), c = $("#pCode"); addPlace(n ? n.value : "", c ? c.value : ""); }
   else if (a === "suggest") {
     const have = new Set(S.tasks.map(t => t.title));
-    for (const s of SUGGESTED) if (!have.has(s.title)) { const d = new Date(); d.setDate(d.getDate() + s.days); S.tasks.push({id: uid(), title: s.title, due: L.iso(d), every: s.every}); }
+    for (const s of SUGGESTED) if (!have.has(s.title)) { const d = new Date(); d.setDate(d.getDate() + s.days); S.tasks.push({id: uid(), title: s.title, due: L.iso(d), every: s.every, guide: s.guide}); }
     saveTasks(); render(); toast("Suggested jobs added. Edit or tick them off as you go.");
   }
   else if (a === "addtask") {

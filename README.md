@@ -52,6 +52,7 @@ Tests:
 node tests/logic.test.js
 python3 tests/link_check.py        # the Golden Nest and Safe Keeping links, and Check a document (sealed for Safe Keeping), in a headless browser
 python3 tests/xss_check.py         # hostile text never runs
+python3 tests/jobs_check.py        # every job and journey step says how to do it, with buttons to the place it's done
 AJ=/usr/lib/android-sdk/platforms/android-23/android.jar; mkdir -p out/stubs out/c && javac -source 8 -target 8 -bootclasspath $AJ -d out/stubs $(find android/stubs -name '*.java') && javac -source 8 -target 8 -bootclasspath $AJ -cp out/stubs:android/test/lib/org-json.jar -d out/c $(find android/src -name '*.java') android/test/*.java
 for t in UpdateTest LinkTest PageRulesTest SkOutboxTest; do java -cp out/c:android/test/lib/org-json.jar:$AJ app.foreverhome.$t; done
 ```
