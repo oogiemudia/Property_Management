@@ -257,7 +257,7 @@ ol.howsteps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6p
 /* =============================================================== LOGIC-START
    Pure functions, no page access: tested in Node by tests/logic.test.js. */
 const L = {};
-L.PAGE_VERSION = "1.5.0+2026-12-12";
+L.PAGE_VERSION = "1.6.0+2026-12-13";
 
 L.money = n => (n == null || !isFinite(n)) ? "—" : "£" + Math.round(n).toLocaleString("en-GB");
 L.pounds = n => (n == null || !isFinite(n)) ? "—" : "£" + (+n).toLocaleString("en-GB", {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -581,6 +581,24 @@ L.guideFor = t => {
   const title = String(t.title || "");
   for (const [k, g] of Object.entries(L.GUIDES)) if (g.match.test(title) && (!g.also || g.also.test(title))) return Object.assign({key: k}, g);
   return null;
+};
+/* A document that already does a job (1.6): his credit report done means the credit-file job is done until the report is
+   3 months old; an agreement in principle does the broker job. docs: [{kind, title, issuer, date, expires, where}] from
+   Safe Keeping's summary and from documents checked here. Returns {doc, until} or null. */
+L.JOB_DOCS = {credit: {kind: "creditreport", label: "credit report", days: 91}, broker: {kind: "aip", label: "agreement in principle", days: 90}};
+L.jobEvidence = (t, docs, today) => {
+  const g = L.guideFor(t), need = g && L.JOB_DOCS[g.key];
+  if (!need) return null;
+  const isD = s => /^\d{4}-\d\d-\d\d$/.test(s || ""), plus = (s, n) => new Date(Date.parse(s + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  const live = (docs || []).filter(d => d && d.kind === need.kind && isD(d.date)).map(d => ({d, until: need.kind === "aip" && isD(d.expires) ? d.expires : plus(d.date, need.days)}))
+    .filter(x => x.until >= today && x.d.date <= today).sort((a, b) => b.d.date.localeCompare(a.d.date));
+  return live.length ? {doc: live[0].d, until: live[0].until, need} : null;
+};
+L.verAtLeast = (v, min) => {
+  const a = String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number), b = String(min).split(".").map(Number);
+  if (!a.length) return false;
+  for (let i = 0; i < 3; i++) { const x = a[i] || 0, y = b[i] || 0; if (x !== y) return x > y; }
+  return true;
 };
 /* Claude's steps for a job he wrote himself: plain text only, at most 8 steps */
 L.cleanHow = x => {
@@ -943,6 +961,7 @@ function render(force) {
   if (again) { again = false; setTimeout(render, 0); }
 }
 function draw() {
+  try { applyEvidence(); } catch (e) {}
   const m = $("#main");
   const sub = {cloud: "Saved in Claude", phone: "Offline copy: changes sync later", browser: "Saved in this browser", loading: "Loading…"}[S.mode];
   $("#subline").textContent = S.state.brief.bedsMin + "–" + S.state.brief.bedsTarget + " bed" + (S.state.brief.freeholdOnly ? " freehold" : "") + " · " + sub;
@@ -954,6 +973,7 @@ function draw() {
   bind(m);
   linkPush();
   if (keep && document.getElementById(keep)) { const el = document.getElementById(keep); el.focus(); if (el.setSelectionRange && el.type === "text") { const n = el.value.length; try { el.setSelectionRange(n, n); } catch (e) {} } }
+  try { healthRecord(); } catch (e) {}
 }
 
 function vHome() {
@@ -993,21 +1013,53 @@ function vHome() {
   </section>`;
 }
 
+/* documents that can do a job (1.6): what Safe Keeping holds, plus documents checked here */
+function jobDocs() {
+  const out = [];
+  const v = S.safe && S.safe.data && Array.isArray(S.safe.data.verify) ? S.safe.data.verify : [];
+  for (const x of v) out.push({kind: String(x.kind || ""), title: String(x.title || ""), issuer: String(x.issuer || ""), date: String(x.date || x.to || ""), expires: String(x.expires || ""), where: "Safe Keeping",
+    findings: Array.isArray(x.findings) ? x.findings.slice(0, 6).map(f => ({level: f && f.level === "red" ? "red" : f && f.level === "green" ? "green" : "amber", text: String(f && f.text || "").slice(0, 200)})) : []});
+  for (const r of S.checked || []) if (r.kind && r.date) out.push({kind: r.kind, title: r.title || r.name || "", issuer: "", date: r.date, expires: r.expires || "", where: "Forever Home", findings: []});
+  return out;
+}
+/* a job a document already does: a repeating job moves to when the document runs out; a one-off is done. Saved, so
+   reminders stop too. Runs before each draw; saves only when something changed. */
+let evidenceT = null;
+function applyEvidence() {
+  const docs = jobDocs(), today = L.today();
+  let changed = false;
+  for (const t of S.tasks) {
+    if (t.done) continue;
+    const ev = L.jobEvidence(t, docs, today);
+    if (!ev) continue;
+    const by = {kind: ev.doc.kind, title: ev.doc.title.slice(0, 120), issuer: ev.doc.issuer.slice(0, 60), date: ev.doc.date, where: ev.doc.where};
+    if (!t.every) { t.done = true; t.doneAt = Date.now(); t.doneBy = by; changed = true; continue; }
+    if (!t.due || t.due < ev.until) { t.due = ev.until; changed = true; }
+    if (!t.doneBy || t.doneBy.date !== by.date || t.doneBy.where !== by.where) { t.doneBy = by; changed = true; }
+  }
+  if (changed) { clearTimeout(evidenceT); evidenceT = setTimeout(() => { saveTasks(); render(); }, 0); }
+}
+/* a job's evidence, while it still holds */
+const jobCovered = t => { const ev = L.jobEvidence(t, jobDocs(), L.today()); return ev && t.due && t.due >= ev.until ? ev : (ev && t.doneBy && t.doneBy.date === ev.doc.date ? ev : null); };
+
 /* a job: what, when, and (1.5) how to do it, with a button to the place it's done */
 let openJob = null, howBusy = null;
 const APP_NAMES = {goldennest: "Golden Nest", safekeeping: "Safe Keeping"};
 const canOpenApp = () => HAS_APP && typeof window.HomeApp.linkOpenApp === "function";
 function taskRow(t) {
   const late = t.due && t.due < L.today() ? L.daysBetween(t.due, L.today()) : 0;
-  const g = L.guideFor(t);
+  const g = L.guideFor(t), cov = jobCovered(t);
   return `<div class="card job" style="gap:6px;padding:10px 12px">
     <div class="row" style="align-items:center;gap:12px;flex-wrap:nowrap">
       <button class="iconbtn" data-tick="${esc(t.id)}" aria-label="Done: ${esc(t.title)}"><svg class="ic"><use href="#i-check"/></svg></button>
       <div class="grow"><b style="font-weight:700">${esc(t.title)}</b><div class="small muted">${t.due ? (late ? `<span style="color:var(--crit)">${late} day${late === 1 ? "" : "s"} late</span>` : t.due === L.today() ? "Due today" : "Due " + new Date(t.due + "T12:00").toLocaleDateString("en-GB", {day: "numeric", month: "short"})) : "No date"}${t.every ? " · repeats " + ({w: "weekly", m: "monthly", q: "every 3 months"}[t.every] || "") : ""}</div></div>
     </div>
+    ${cov ? `<div class="notice good small" style="flex-direction:column;align-items:flex-start;gap:4px"><span><b>Done by your ${esc(cov.need.label)}</b>: ${esc(cov.doc.title || cov.need.label)}${cov.doc.issuer ? " (" + esc(cov.doc.issuer) + ")" : ""}, dated ${esc(fmtDay(cov.doc.date))}, in ${esc(cov.doc.where)}.<br>${t.every ? `Nothing to do until ${esc(fmtDay(t.due))}, when it's 3 months old, unless a newer one is added before then.` : "Ticked off for you."}</span></div>
+      ${cov.doc.findings && cov.doc.findings.length ? `<div class="small"><b>What Claude's reading of it found:</b>${cov.doc.findings.map(f => `<div class="flag ${f.level === "red" ? "red" : f.level === "green" ? "green" : "amber"}"><i></i><span>${esc(f.text)}</span></div>`).join("")}</div>` : ""}` : ""}
     <details class="how" data-job="${esc(t.id)}"${openJob === t.id ? " open" : ""}><summary>${g || t.how ? "How to do it" : "How do I do this?"}</summary>${jobGuide(t, g)}</details>
   </div>`;
 }
+const fmtDay = d => (/^\d{4}-\d\d-\d\d$/.test(d || "") ? new Date(d + "T12:00").toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"}) : "");
 function guideButtons(g) {
   return `<div class="row" style="flex-wrap:wrap;gap:8px">
     ${g.go ? `<button class="btn small primary" data-go="${esc(g.go.view)}">${esc(g.go.label)}</button>` : ""}
@@ -1021,6 +1073,7 @@ function jobGuide(t, g) {
     ${g.why ? `<p class="small">${esc(g.why)}</p>` : ""}
     <ol class="small howsteps">${g.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol>
     ${guideButtons(g)}
+    ${L.JOB_DOCS[g.key] ? `<div class="notice small" style="flex-direction:column;align-items:flex-start;gap:6px"><span><b>Already have your ${esc(L.JOB_DOCS[g.key].label)}?</b> Add it in Safe Keeping, or upload it here: Forever Home reads and checks it, sends it to Safe Keeping sealed, and ticks this job off.</span><label class="btn small" style="align-self:flex-start">${DOCS.busy ? "Working…" : "Upload your " + esc(L.JOB_DOCS[g.key].label)}<input type="file" data-jobdoc="${id}" data-kind="${esc(L.JOB_DOCS[g.key].kind)}" accept="application/pdf,image/jpeg,image/png" hidden${DOCS.busy ? " disabled" : ""}></label>${DOCS.msg && DOCS.job === t.id ? `<span>${esc(DOCS.msg)}</span>` : ""}</div>` : ""}
     <p class="small muted"><b>Done when:</b> ${esc(g.done)}</p>
     <button class="btn small" data-tick="${id}" style="align-self:flex-start"><svg class="ic"><use href="#i-check"/></svg>It's done</button></div>`;
   const h = t.how;
@@ -1276,6 +1329,7 @@ function vJourney() {
   const nowIdx = STEPS.findIndex(s => !(j[s.id] || {}).done);
   return `<section class="sec">
     <div class="sec-h"><h2>Buying journey</h2></div>
+    ${healthCard(true)}
     ${safeCard()}
     ${docCard()}
     <div class="notice bad row" style="align-items:flex-start;flex-wrap:nowrap"><svg class="ic"><use href="#i-shield"/></svg><span><b>Before sending any money:</b> phone your solicitor on a number you already have to confirm the bank details. Fraudsters fake solicitors' emails.</span></div>
@@ -1367,12 +1421,15 @@ function disagree(wa, wb, label) {
 }
 
 function vTasks() {
-  const open = S.tasks.filter(t => !t.done).sort((a, b) => (a.due || "9").localeCompare(b.due || "9")), done = S.tasks.filter(t => t.done);
+  const all = S.tasks.filter(t => !t.done).sort((a, b) => (a.due || "9").localeCompare(b.due || "9")), done = S.tasks.filter(t => t.done);
+  const covered = all.filter(t => jobCovered(t)), open = all.filter(t => !jobCovered(t));
   const allowed = bridge("notificationsAllowed");
   return `<section class="sec">
     <div class="sec-h"><h2>Jobs to do</h2></div>
+    ${healthCard(true)}
     ${HAS_APP && allowed === false ? `<div class="notice warn row between"><span>Notifications are off, so reminders can't reach you.</span><button class="btn small" data-act="notify">Turn on</button></div>` : ""}
-    ${open.length ? `<div class="list">${open.map(taskRow).join("")}</div>` : `<div class="empty">No jobs. <button class="btn small" data-act="suggest">Add suggested jobs</button></div>`}
+    ${open.length ? `<div class="list">${open.map(taskRow).join("")}</div>` : all.length ? "" : `<div class="empty">No jobs. <button class="btn small" data-act="suggest">Add suggested jobs</button></div>`}
+    ${covered.length ? `<div class="sec-h"><h3>Done by your documents</h3></div><p class="small muted">Your documents already do these, so they won't ask you again until the document is too old.</p><div class="list">${covered.map(taskRow).join("")}</div>` : ""}
     <div class="card"><h3>Add a job</h3>
       <label class="f">What<input type="text" id="tTitle" placeholder="e.g. Ask the broker about my security job"></label>
       <div class="grid2"><label class="f">Due<input type="date" id="tDue" value="${L.today()}"></label><label class="f">Repeats<select id="tEvery"><option value="">No</option><option value="w">Weekly</option><option value="m">Monthly</option><option value="q">Every 3 months</option></select></label></div>
@@ -1399,6 +1456,7 @@ function vSettings() {
       ${u.allowed === false ? `<div class="notice warn">Allow Forever Home to install its updates: tap below, then turn on "Allow from this source".</div><button class="btn" data-act="allowinstall">Allow updates</button>` : ""}
       <button class="btn quiet" data-act="checkupd">Check for an update now</button>
     </div>
+    ${healthCard(false)}
     <div class="card"><h3>Connection</h3>
       <p class="small">${S.mode === "phone" ? "You're on the offline copy. Changes wait on the phone and go to Claude when you reconnect." : "Connected: records are kept in Claude, so any Claude chat can read them."}</p>
       <button class="btn quiet" data-act="${S.mode === "phone" ? "gocloud" : "golocal"}">${S.mode === "phone" ? "Connect to Claude" : "Use the offline copy"}</button>
@@ -1430,6 +1488,8 @@ function bind(m) {
   $$("[data-filter]", m).forEach(b => b.onclick = () => { homesFilter = b.dataset.filter; render(); });
   $$("[data-act]", m).forEach(b => b.onclick = e => act(b.dataset.act, e));
   const dp = $("#docPick", m); if (dp) dp.onchange = () => { const f = dp.files && dp.files[0]; dp.value = ""; if (f) checkDoc(f); };
+  $$("input[data-jobdoc]", m).forEach(inp => inp.onchange = () => { const f = inp.files && inp.files[0]; inp.value = ""; if (f) checkDoc(f, {expect: inp.dataset.kind, job: inp.dataset.jobdoc}); });
+  $$("[data-health]", m).forEach(b => b.onclick = () => healthAct(b.dataset.health));
   const h = openId && S.homes.find(x => x.id === openId);
   if (h) {
     $$("[data-rate]", m).forEach(b => b.onclick = () => { h.r = h.r || {}; const k = b.dataset.rate, v = Number(b.dataset.v); h.r[k] = h.r[k] === v ? 0 : v; saveHome(h); render(); });
@@ -1750,17 +1810,19 @@ Answer with ONLY this JSON object, no other words:
    S.checked holds the verdicts (in the phone's copy, not in Claude); the document itself is never kept here. */
 const DOCS = {busy: false, msg: ""};
 const canSeal = () => HAS_APP && typeof window.HomeApp.skOutBegin === "function";
-async function checkDoc(file) {
+async function checkDoc(file, opts) {
   if (DOCS.busy || !file) return;
+  opts = opts || {};
   const sample = await getSample();
-  DOCS.busy = true; DOCS.msg = "Claude is reading " + (file.name || "the document") + "…"; render();
+  DOCS.busy = true; DOCS.job = opts.job || ""; DOCS.msg = "Claude is reading " + (file.name || "the document") + "…"; render();
   try {
     const r = await DC.read(file, sample, "Forever Home");
     const c = L.fhCheck(r.facts, L.today(), packBy());
     const why = c.why.slice();
     let ok = c.ok;
     if (r.unusual) { ok = false; why.unshift("Claude noticed something odd: " + r.unusual); }
-    const rec = {id: uid(), name: r.name, kind: r.facts.kind, title: r.facts.title, ok, head: c.title, why, at: Date.now(), sent: "", drop: ""};
+    const rec = {id: uid(), name: r.name, kind: r.facts.kind, title: r.facts.title, ok, head: c.title, why, at: Date.now(), sent: "", drop: "", date: r.facts.date || r.facts.to || "", expires: r.facts.expires || ""};
+    if (opts.expect && r.facts.kind !== opts.expect) why.unshift("This reads as " + DC.kindName(r.facts.kind).toLowerCase() + ", not the " + (L.JOB_DOCS[Object.keys(L.JOB_DOCS).find(k => L.JOB_DOCS[k].kind === opts.expect)] || {label: "document"}).label + " this job needs, so the job stays open");
     const inbox = S.safe && S.safe.data && S.safe.data.inbox;
     if (canSeal() && inbox) {
       DOCS.msg = "Sealing it with Safe Keeping's key…"; render();
@@ -1769,7 +1831,8 @@ async function checkDoc(file) {
     } else rec.sent = !HAS_APP ? "noapp" : !canSeal() ? "oldapp" : "nokey";
     S.checked = [rec].concat(S.checked || []).slice(0, 20);
     saveMirror();
-    DOCS.msg = "";
+    DOCS.msg = opts.expect && r.facts.kind !== opts.expect ? why[0] : "";
+    applyEvidence();
     toast(ok === true ? "Checked: " + c.title : ok === false ? "Not good enough yet: see why" : "Read it: " + c.title);
   } catch (e) { DOCS.msg = (e && e.message) || "That didn't work. Try again."; }
   DOCS.busy = false; render();
@@ -1796,6 +1859,77 @@ function docCard() {
     ${DOCS.msg ? `<p class="small" id="docMsg">${esc(DOCS.msg)}</p>` : ""}
     ${list.map(r => `<div class="flag ${r.ok === true ? "green" : r.ok === false ? "red" : "amber"}"><i></i><span><b>${esc(r.title || r.name)}</b>: ${esc(r.head)}${(r.why || []).length ? ". " + esc(r.why.join(". ")) : ""}<small>${esc(SENT_WORDS[r.sent] || "")}</small></span></div>`).join("")}
   </div>`;
+}
+
+
+/* ---- Your linked apps (1.6): says plainly whether each link really works on this phone, why not, and what to tap.
+   Before this, a phone app too old to link showed nothing at all, so a missing link looked like a missing feature. */
+const NEEDS = {fh: "1.3.0", sk: "1.5.0", gn: "1.4.0"};
+function appsHealth() {
+  if (!HAS_APP) return [];
+  const out = [], mine = String(bridge("version") || ""), u = upd || {};
+  const fhOk = L.verAtLeast(mine, NEEDS.fh);
+  out.push(fhOk ? {name: "Forever Home", level: "ok", text: `Phone app ${mine}: can read Safe Keeping and send it documents.`}
+    : {name: "Forever Home", level: "bad", text: `Phone app ${mine || "unknown"}: too old to link with Safe Keeping or send documents. It needs ${NEEDS.fh}.`,
+      act: u.ready ? ["install", `Install ${u.readyName || "the update"} now`] : ["checkupd", "Check for the update"]});
+  const st = SAFE.status, d = S.safe && S.safe.data;
+  if (!canSafe()) out.push({name: "Safe Keeping", level: "bad", text: "Can't be read until Forever Home's phone app is updated (above)."});
+  else if (st && st.ok && d) {
+    const skApp = String(d.app || ""), n = Array.isArray(d.verify) ? d.verify.length : 0;
+    out.push({name: "Safe Keeping", level: skApp && !L.verAtLeast(skApp, NEEDS.sk) ? "warn" : "ok",
+      text: `Linked${skApp ? `, phone app ${skApp}` : ""}. It shares ${d.docs || 0} document${d.docs === 1 ? "" : "s"}, ${n} of them with the facts Forever Home checks; read ${S.safe.at ? L.ago(S.safe.at) : "just now"}.` +
+        (skApp && !L.verAtLeast(skApp, NEEDS.sk) ? ` It can't collect documents sent from here until it's updated to ${NEEDS.sk}: open Safe Keeping › Settings › Updates.` : !skApp ? " (Its version shows once its screens update: open it once.)" : ""),
+      act: ["opensafe", "Open Safe Keeping"]});
+  } else if (st && !st.ok) {
+    const why = {missing: ["bad", "Not installed on this phone."], old: ["bad", `Its phone app is too old to share. Open Safe Keeping › Settings › Updates and install ${NEEDS.sk}.`],
+      empty: ["warn", "Installed, but it hasn't shared yet: open Safe Keeping once and unlock it."], untrusted: ["bad", "An app called Safe Keeping is installed, but it isn't signed with Safe Keeping's key, so it's ignored."],
+      refused: ["bad", `It refused to share: it may need updating to ${NEEDS.sk}.`], error: ["warn", "Couldn't be read just now. Tap Check again."]}[st.why] || ["warn", "Couldn't be read just now."];
+    out.push({name: "Safe Keeping", level: why[0], text: why[1], act: st.why === "missing" ? null : ["opensafe", "Open Safe Keeping"]});
+  } else out.push({name: "Safe Keeping", level: "warn", text: "Not checked yet.", act: ["safecheck", "Check now"]});
+  let waiting = [];
+  if (canSeal()) { try { waiting = JSON.parse(bridge("skOutList") || "[]") || []; } catch (e) { waiting = []; } }
+  if (waiting.length) out.push({name: "Documents for Safe Keeping", level: "warn", text: `${waiting.length} sealed document${waiting.length === 1 ? " is" : "s are"} waiting on this phone. Open Safe Keeping (version ${NEEDS.sk} or later) and unlock it to collect ${waiting.length === 1 ? "it" : "them"}.`, act: ["opensafe", "Open Safe Keeping"]});
+  const nd = nest(), gApp = nd && String(nd.app || "");
+  if (nd) out.push(gApp && !L.verAtLeast(gApp, NEEDS.gn) ? {name: "Golden Nest", level: "warn", text: `Linked, phone app ${gApp}. To read Safe Keeping and send it documents it needs ${NEEDS.gn}: open Golden Nest › More › Updates and install it.`, act: ["opennest", "Open Golden Nest"]}
+    : {name: "Golden Nest", level: "ok", text: `Linked${gApp ? ", phone app " + gApp : ""}.`});
+  return out;
+}
+function healthCard(compact) {
+  const h = appsHealth();
+  if (!h.length) return "";
+  const bad = h.filter(x => x.level !== "ok");
+  if (compact && !bad.length) return "";
+  const rows = (compact ? bad : h).map(x => `<div class="flag ${x.level === "ok" ? "green" : x.level === "bad" ? "red" : "amber"}"><i></i><span><b>${esc(x.name)}</b>: ${esc(x.text)}${x.act ? `<br><button class="btn small${x.level === "ok" ? " quiet" : " primary"}" data-health="${esc(x.act[0])}" style="margin-top:6px">${esc(x.act[1])}</button>` : ""}</span></div>`).join("");
+  return `<div class="card" id="appsHealth"><div class="row between"><h3>Your linked apps</h3>${bad.length ? `<span class="tag plain">${bad.length} to sort</span>` : `<span class="tag ok">All working</span>`}</div>
+    ${compact ? `<p class="small muted">Until these are sorted, Forever Home can't use what's in Safe Keeping, so it may ask for things you've already done.</p>` : ""}
+    ${rows}<button class="btn small quiet" data-health="safecheck" style="align-self:flex-start">Check again</button></div>`;
+}
+function healthAct(a) {
+  if (a === "install") { bridge("updateInstall"); toast("Installing… the app will close and reopen updated"); }
+  else if (a === "checkupd") { bridge("updateCheck"); toast("Checking for an update…"); setTimeout(() => { try { upd = JSON.parse(bridge("updateState") || "null"); } catch (e) {} render(); }, 4000); }
+  else if (a === "opensafe") { if (!bridge("linkOpenApp", "app.safekeeping")) toast("Couldn't open Safe Keeping"); }
+  else if (a === "opennest") { if (!bridge("linkOpen")) toast("Couldn't open Golden Nest"); }
+  else if (a === "safecheck") { safeRead(true); nestRead(true); render(); toast("Checked"); }
+}
+/* what this phone's link looks like, saved with his records (fh/health) so Claude can confirm from a chat that it works on
+   his real phone: versions, link states, how many documents of each kind are shared, dates only. No titles, figures or files. */
+let healthSig = "", healthAt = 0;
+function healthRecord() {
+  if (!HAS_APP || !S.loaded) return;
+  const d = S.safe && S.safe.data, v = d && Array.isArray(d.verify) ? d.verify : [], kinds = {};
+  for (const x of v) kinds[String(x.kind || "other").slice(0, 20)] = (kinds[String(x.kind || "other").slice(0, 20)] || 0) + 1;
+  const credit = v.filter(x => x.kind === "creditreport" && x.date).map(x => x.date).sort().pop() || "";
+  let waiting = 0; if (canSeal()) { try { waiting = (JSON.parse(bridge("skOutList") || "[]") || []).length; } catch (e) {} }
+  const nd = nest();
+  const rec = {v: 1, page: L.PAGE_VERSION, app: String(bridge("version") || ""), canSafe: canSafe(), canSeal: canSeal(),
+    safe: {ok: !!(SAFE.status && SAFE.status.ok), why: SAFE.status && !SAFE.status.ok ? String(SAFE.status.why || "") : "", app: d ? String(d.app || "") : "", page: d ? String(d.page || "") : "",
+      docs: d ? Number(d.docs) || 0 : 0, kinds, newestCreditReport: credit, sharedAt: S.safe && S.safe.at || 0},
+    nest: nd ? {app: String(nd.app || ""), page: String(nd.page || "")} : null, waitingForSafeKeeping: waiting,
+    checkedHere: (S.checked || []).length, coveredJobs: S.tasks.filter(t => t.doneBy).map(t => ({job: L.guideFor(t) ? L.guideFor(t).key : "own", kind: t.doneBy.kind, date: t.doneBy.date}))};
+  const sig = JSON.stringify(rec);
+  if (sig === healthSig && Date.now() - healthAt < 6 * 3600e3) return;
+  healthSig = sig; healthAt = Date.now();
+  write("fh/health", Object.assign({at: Date.now()}, rec)).catch(() => {});
 }
 
 /* =============================================================== Check a listing, with Claude */

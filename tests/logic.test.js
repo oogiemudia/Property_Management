@@ -163,5 +163,19 @@ ok(L.alertCount([], {}).total === 0 && L.alertCount(null, null).done === 0, "no 
   const h = L.cleanHow({why: "x", steps: ["a", " ", "b".repeat(400), 5, "c", "d", "e", "f", "g", "h", "i"], where: "GOV.UK"});
   ok(h.steps.length === 8 && h.steps[1].length === 300 && h.where === "GOV.UK" && L.cleanHow({steps: []}) === null && L.cleanHow(null) === null, "Claude's steps: up to 8, trimmed, none means none");
 }
+
+// a document already does a job (1.6)
+{
+  const T = "2026-12-13", credit = {title: "Check your credit file (Experian, Equifax, TransUnion)", every: "q", due: "2027-03-08"};
+  const ev = L.jobEvidence(credit, [{kind: "creditreport", title: "Experian report", date: "2026-12-05", where: "Safe Keeping"}], T);
+  ok(ev && ev.until === "2027-03-06" && ev.doc.where === "Safe Keeping", "a credit report from 5 Dec does the credit job until 6 Mar");
+  ok(L.jobEvidence(credit, [{kind: "creditreport", date: "2026-08-01"}], T) === null, "a report over 3 months old doesn't");
+  ok(L.jobEvidence(credit, [{kind: "creditreport", date: "2026-10-01"}, {kind: "creditreport", date: "2026-12-01"}], T).doc.date === "2026-12-01", "the newest report counts");
+  ok(L.jobEvidence(credit, [{kind: "payslip", date: "2026-12-05"}], T) === null && L.jobEvidence({title: "Save this month's home money"}, [{kind: "creditreport", date: "2026-12-05"}], T) === null, "only the right document does the right job");
+  const b = {title: "Book a mortgage broker for an agreement in principle", every: ""};
+  ok(L.jobEvidence(b, [{kind: "aip", date: "2026-12-01", expires: "2027-02-28"}], T).until === "2027-02-28" && L.jobEvidence(b, [{kind: "aip", date: "2026-08-01", expires: "2026-11-01"}], T) === null, "an agreement in principle does the broker job while it's in date");
+  ok(L.jobEvidence(credit, [{kind: "creditreport", date: "2027-01-05"}], T) === null, "a date in the future doesn't count");
+  ok(L.verAtLeast("1.3.0", "1.3.0") && L.verAtLeast("1.10.0", "1.4.0") && !L.verAtLeast("1.1.1", "1.3.0") && !L.verAtLeast("", "1.3.0") && L.verAtLeast("1.5.0 (7)", "1.5.0"), "version checks");
+}
 console.log(`logic: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
