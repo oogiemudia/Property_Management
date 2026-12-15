@@ -54,6 +54,7 @@ python3 tests/link_check.py        # the Golden Nest and Safe Keeping links, and
 python3 tests/xss_check.py         # hostile text never runs
 python3 tests/jobs_check.py        # every job and journey step says how to do it, with buttons to the place it's done
 python3 tests/evidence_check.py    # a document that already does a job (credit report, AIP) isn't asked again; Your linked apps says what works on the phone
+python3 tests/broker_check.py      # Broker questions: questions for his situation, notes per broker, Claude explains, side by side, choose one
 AJ=/usr/lib/android-sdk/platforms/android-23/android.jar; mkdir -p out/stubs out/c && javac -source 8 -target 8 -bootclasspath $AJ -d out/stubs $(find android/stubs -name '*.java') && javac -source 8 -target 8 -bootclasspath $AJ -cp out/stubs:android/test/lib/org-json.jar -d out/c $(find android/src -name '*.java') android/test/*.java
 for t in UpdateTest LinkTest PageRulesTest SkOutboxTest; do java -cp out/c:android/test/lib/org-json.jar:$AJ app.foreverhome.$t; done
 ```
