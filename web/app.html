@@ -262,7 +262,7 @@ ol.howsteps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6p
 /* =============================================================== LOGIC-START
    Pure functions, no page access: tested in Node by tests/logic.test.js. */
 const L = {};
-L.PAGE_VERSION = "1.7.0+2026-12-15";
+L.PAGE_VERSION = "1.7.1+2026-12-15";
 
 L.money = n => (n == null || !isFinite(n)) ? "—" : "£" + Math.round(n).toLocaleString("en-GB");
 L.pounds = n => (n == null || !isFinite(n)) ? "—" : "£" + (+n).toLocaleString("en-GB", {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -801,7 +801,8 @@ const MUSTS = ["Downstairs WC", "Loft to convert", "Off-road parking", "Garden",
 const NEVERS = ["Leasehold", "Auction", "Flood zone", "Estate charge", "Chief rent", "Main road"];
 /* areas to search, by postcode district (unambiguous on every portal) */
 const PLACES = [["Droylsden", "M43"], ["Audenshaw and Denton", "M34"], ["Ashton-under-Lyne", "OL6"], ["Stretford", "M32"], ["Urmston", "M41"], ["Sale", "M33"],
-  ["Eccles", "M30"], ["Swinton", "M27"], ["Walkden and Worsley", "M28"], ["Chorlton", "M21"], ["Didsbury", "M20"], ["Prestwich", "M25"], ["Fulwood, Preston", "PR2"]];
+  ["Eccles", "M30"], ["Swinton", "M27"], ["Walkden and Worsley", "M28"], ["Chorlton", "M21"], ["Didsbury", "M20"], ["Prestwich", "M25"], ["Fulwood, Preston", "PR2"],
+  ["Blackburn", "BB2"], ["Accrington and Oswaldtwistle", "BB5"], ["Blackburn east and Rishton", "BB1"], ["Darwen", "BB3"]];
 
 /* =============================================================== helpers */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1071,6 +1072,7 @@ const fitOf = h => L.fit(h, S.state.brief, weights());
 const ranked = () => S.homes.filter(h => h.status !== "no").map(h => ({h, f: fitOf(h)})).sort((a, b) => b.f.score - a.f.score);
 const dueTasks = () => S.tasks.filter(t => !t.done && t.due && t.due <= L.today()).sort((a, b) => a.due.localeCompare(b.due));
 const scoreClass = n => n >= 70 ? "hi" : n < 40 ? "lo" : "";
+const bedsTxt = b => (b.bedsTarget || 0) > (b.bedsMin || 0) ? b.bedsMin + "–" + b.bedsTarget : String(b.bedsMin || "");
 const tenureTag = t => { t = (t || "unknown").toLowerCase(); return t === "freehold" ? `<span class="tag ok">Freehold</span>` : t === "unknown" ? `<span class="tag plain">Tenure not stated</span>` : `<span class="tag bad">${esc(t[0].toUpperCase() + t.slice(1))}</span>`; };
 
 /* =============================================================== views */
@@ -1100,7 +1102,7 @@ function draw() {
   try { applyEvidence(); } catch (e) {}
   const m = $("#main");
   const sub = {cloud: "Saved in Claude", phone: "Offline copy: changes sync later", browser: "Saved in this browser", loading: "Loading…"}[S.mode];
-  $("#subline").textContent = S.state.brief.bedsMin + "–" + S.state.brief.bedsTarget + " bed" + (S.state.brief.freeholdOnly ? " freehold" : "") + " · " + sub;
+  $("#subline").textContent = bedsTxt(S.state.brief) + " bed" + (S.state.brief.freeholdOnly ? " freehold" : "") + " · " + sub;
   $("#tasksDot").hidden = !dueTasks().length;
   $("#setDot").hidden = !(upd && upd.ready);
   const html = ({home: vHome, homes: vHomes, find: vFind, broker: vBroker, check: vCheck, money: vMoney, journey: vJourney, family: vFamily, tasks: vTasks, settings: vSettings}[view] || vHome)();
@@ -1145,7 +1147,7 @@ function vHome() {
   </section>
   <section class="card">
     <h3>Your brief</h3>
-    <p class="small">${b.bedsMin}–${b.bedsTarget} bedrooms · ${b.toilets}+ toilets · ${b.freeholdOnly ? "freehold only" : "any tenure"} · up to ${L.money(L.num(b.maxPrice))}${b.areas.length ? " · " + esc(b.areas.join(", ")) : ""}</p>
+    <p class="small">${esc(bedsTxt(b))} bedrooms · ${b.toilets}+ toilets · ${b.freeholdOnly ? "freehold only" : "any tenure"} · up to ${L.money(L.num(b.maxPrice))}${b.areas.length ? " · " + esc(b.areas.join(", ")) : ""}</p>
     <button class="link" data-go="family" style="align-self:flex-start">Change it ›</button>
   </section>`;
 }
@@ -1361,7 +1363,7 @@ function vFind() {
       <button class="btn small" data-act="addplace" style="align-self:flex-start"><svg class="ic"><use href="#i-plus"/></svg>Add</button>
       <p class="hint">Searches use the postcode district (the first half of a postcode), so each one covers a clear area on every portal.</p>
     </div>
-    <p class="hint">Forever Home only opens the portals' own search pages; it never reads them, because their terms forbid it. Many houses around Manchester are sold leasehold, and listings don't always say so, so share each likely one to check it.</p>
+    <p class="hint">Forever Home only opens the portals' own search pages; it never reads them, because their terms forbid it. Many houses in the North West are sold leasehold (in Accrington most terraces are), and listings don't always say so, so share each likely one to check it.</p>
   </section>`;
 }
 

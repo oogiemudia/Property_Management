@@ -197,5 +197,10 @@ ok(L.alertCount([], {}).total === 0 && L.alertCount(null, null).done === 0, "no 
   ok(e.meaning === "It means x" && e.check.length === 3 && e.check[2].length === 240 && e.ask.length === 4 && L.cleanExplain({}) === null && L.cleanExplain(null) === null, "Claude's explanation: short, plain, none means none");
   ok(L.longDate("2027-03-14") === "14 March 2027" && L.longDate("bad") === "", "long dates");
 }
+// Find homes in Blackburn and Accrington (1.7.1)
+{
+  const l = L.searchLinks("bb2", 3, 170000);
+  ok(l && l.rm === "https://www.rightmove.co.uk/property-for-sale/BB2/houses.html?minBedrooms=3&maxPrice=170000&sortType=6&dontShow=retirement%2CsharedOwnership" && l.zp.includes("/for-sale/houses/bb2/?beds_min=3&price_max=170000") && L.outcode("BB5") === "BB5", "BB2 and BB5 searches");
+}
 console.log(`logic: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
