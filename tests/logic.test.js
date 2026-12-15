@@ -182,10 +182,10 @@ ok(L.alertCount([], {}).total === 0 && L.alertCount(null, null).done === 0, "no 
   const ids = L.BROKER_QS.map(q => q.id);
   ok(new Set(ids).size === ids.length && L.BROKER_QS.every(q => q.q && q.why && q.good && q.s && L.BROKER_GROUPS.some(([g]) => g === q.g)), "every broker question has a short label, why, a good answer and a group; ids unique");
   ok(L.BROKER_QS.every(q => !q.when || L.BROKER_ABOUT.some(([k]) => k === q.when)), "situation questions use known situations");
-  const none = L.brokerQs({}, false), his = L.brokerQs({alone: true, gift: true, lisa: true, car: true, kids: true, moveon: true}, false, "2027-07-07");
+  const none = L.brokerQs({}, false), his = L.brokerQs({alone: true, gift: true, lisa: true, car: true, kids: true, moveon: true}, false, "2027-03-14");
   ok(!none.some(q => q.when) && his.some(q => q.id === "gift") && his.some(q => q.id === "move") && !his.some(q => q.id === "second"), "only the questions for his situation");
   const lisa = his.find(q => q.id === "lisa").q;
-  ok(lisa.includes("that I can only use from 7 July 2027") && !lisa.includes("{"), "his LISA date is written into the question");
+  ok(lisa.includes("that I can only use from 14 March 2027") && !lisa.includes("{"), "his LISA date is written into the question");
   ok(!L.brokerQs({lisa: true}, false, "").find(q => q.id === "lisa").q.includes("{") && L.BROKER_QS.find(q => q.id === "lisa").q.includes("{lisaFrom}"), "no date: no placeholder left, and the bank is unchanged");
   const quick = L.brokerQs({alone: true, gift: true, lisa: true, car: true}, true, "");
   ok(quick.every(q => q.key) && quick.length >= 10 && quick.length < his.length, "key questions for a short call: " + quick.length);
@@ -195,7 +195,7 @@ ok(L.alertCount([], {}).total === 0 && L.alertCount(null, null).done === 0, "no 
   ok(t.startsWith("Questions for Ade") && t.includes("ABOUT THE BROKER") && t.includes("1. Are you regulated") && t.includes("soft or a hard search") && !t.includes("{"), "copy text is numbered by group");
   const e = L.cleanExplain({meaning: "It means x", check: ["a", "", 3, "b".repeat(500)], ask: ["q1", "q2", "q3", "q4", "q5"]});
   ok(e.meaning === "It means x" && e.check.length === 3 && e.check[2].length === 240 && e.ask.length === 4 && L.cleanExplain({}) === null && L.cleanExplain(null) === null, "Claude's explanation: short, plain, none means none");
-  ok(L.longDate("2027-07-07") === "7 July 2027" && L.longDate("bad") === "", "long dates");
+  ok(L.longDate("2027-03-14") === "14 March 2027" && L.longDate("bad") === "", "long dates");
 }
 console.log(`logic: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
